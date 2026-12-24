@@ -1,0 +1,47 @@
+form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.field {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+label {
+  font-weight: 600;
+}
+
+input,
+button {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #7b8492;
+  border-radius: 0.4rem;
+  font: inherit;
+}
+
+button {
+  flex: 0 1 auto;
+  margin-top: 1.75rem;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+small {
+  color: #b3261e;
+}
+
+@media (max-width: 36rem) {
+  button {
+    flex: 1 1 100%;
+    margin-top: 0;
+  }
+}

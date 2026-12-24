@@ -1,0 +1,34 @@
+<main>
+  <header>
+    <h1>AI Usage Tracker</h1>
+    <p>Consumo de ferramentas de IA por pessoa desenvolvedora</p>
+  </header>
+
+  <app-search-form (search)="search($event)" />
+
+  <div aria-live="polite">
+    @let view = state();
+    @switch (view.status) {
+      @case ('idle') {
+        <p class="message">Informe um developer_id para ver o consumo.</p>
+      }
+      @case ('loading') {
+        <p class="message">Carregando…</p>
+      }
+      @case ('not-found') {
+        <p class="message">Nenhum consumo registrado para “{{ view.developerId }}”.</p>
+      }
+      @case ('error') {
+        <p class="message error" role="alert">{{ view.message }}</p>
+      }
+      @case ('loaded') {
+        @if (view.usage.summary.total_events === 0) {
+          <p class="message">Sem consumo em {{ view.usage.summary.month }}.</p>
+        }
+        <app-summary-cards [summary]="view.usage.summary" />
+        <app-tool-breakdown [byTool]="view.usage.summary.by_tool" />
+        <app-event-list [events]="view.usage.events" />
+      }
+    }
+  </div>
+</main>

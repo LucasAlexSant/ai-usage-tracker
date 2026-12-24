@@ -1,0 +1,21 @@
+<h2>Resumo de {{ summary().month }}</h2>
+<dl>
+  <div>
+    <dt>Custo total</dt>
+    <dd>{{ summary().total_cost_usd | currency: 'USD' : 'symbol' : '1.2-6' }}</dd>
+  </div>
+  <div>
+    <dt>Total de eventos</dt>
+    <dd>{{ summary().total_events }}</dd>
+  </div>
+  <div>
+    <dt>Última atividade no mês</dt>
+    <dd>
+      @if (summary().last_activity; as lastActivity) {
+        {{ lastActivity | date: 'dd/MM/yyyy HH:mm' : 'UTC' }} UTC
+      } @else {
+        —
+      }
+    </dd>
+  </div>
+</dl>

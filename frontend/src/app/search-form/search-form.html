@@ -1,0 +1,24 @@
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <div class="field">
+    <label for="developer-id">developer_id</label>
+    <input
+      id="developer-id"
+      formControlName="developerId"
+      placeholder="dev-123"
+      autocomplete="off"
+    />
+    @if (form.controls.developerId.touched && form.controls.developerId.invalid) {
+      <small>Informe o developer_id.</small>
+    }
+  </div>
+
+  <div class="field">
+    <label for="month">Mês (UTC)</label>
+    <input id="month" type="month" formControlName="month" placeholder="AAAA-MM" />
+    @if (form.controls.month.touched && form.controls.month.invalid) {
+      <small>Informe o mês no formato AAAA-MM.</small>
+    }
+  </div>
+
+  <button type="submit">Consultar</button>
+</form>

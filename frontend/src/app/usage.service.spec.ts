@@ -1,0 +1,40 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+
+import { Usage } from './usage.models';
+import { UsageService } from './usage.service';
+
+describe('UsageService', () => {
+  let service: UsageService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(UsageService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('junta o resumo do mês e os eventos recentes', () => {
+    const summary = { developer_id: 'dev-123', total_events: 1 };
+    const events = [{ event_id: 'a' }];
+    let result: Usage | undefined;
+
+    service.getUsage({ developerId: 'dev-123', month: '2026-12' }).subscribe((u) => (result = u));
+    http.expectOne('/developers/dev-123/summary?month=2026-12').flush(summary);
+    http.expectOne('/developers/dev-123/events?limit=20').flush({ items: events });
+
+    expect(result).toEqual({ summary, events });
+  });
+
+  it('codifica o developer_id na URL', () => {
+    service.getUsage({ developerId: 'time/ana?', month: '2026-12' }).subscribe();
+
+    http.expectOne('/developers/time%2Fana%3F/summary?month=2026-12');
+    http.expectOne('/developers/time%2Fana%3F/events?limit=20');
+  });
+});

@@ -1,0 +1,124 @@
+import { registerLocaleData } from '@angular/common';
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
+import localePt from '@angular/common/locales/pt';
+import { LOCALE_ID } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { App } from './app';
+import { Summary, UsageEvent } from './usage.models';
+
+registerLocaleData(localePt);
+
+const summary: Summary = {
+  developer_id: 'dev-123',
+  month: '2026-12',
+  total_cost_usd: 1234.5,
+  total_events: 2,
+  by_tool: {
+    devin: { quantity: 40.5, cost_usd: 1234.5, events: 2 },
+    copilot: { quantity: 0, cost_usd: 0, events: 0 },
+    bedrock: { quantity: 0, cost_usd: 0, events: 0 },
+  },
+  last_activity: '2026-12-15T10:30:00Z',
+};
+
+const events: UsageEvent[] = [
+  { event_id: 'a', tool: 'devin', quantity: 2, cost_usd: 4.5, timestamp: '2026-12-15T10:30:00Z' },
+];
+
+describe('App', () => {
+  let fixture: ComponentFixture<App>;
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: LOCALE_ID, useValue: 'pt-BR' },
+      ],
+    });
+    fixture = TestBed.createComponent(App);
+    http = TestBed.inject(HttpTestingController);
+    await fixture.whenStable();
+  });
+
+  async function search(developerId: string): Promise<void> {
+    const input = fixture.nativeElement.querySelector('#developer-id') as HTMLInputElement;
+    input.value = developerId;
+    input.dispatchEvent(new Event('input'));
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+  }
+
+  // O texto da tela usa espaços não separáveis em valores como "US$ 1,00".
+  function text(): string {
+    return fixture.nativeElement.textContent.replace(/\s+/g, ' ');
+  }
+
+  function pending(developerId: string, resource: 'summary' | 'events'): TestRequest {
+    return http.expectOne((request) => request.url === `/developers/${developerId}/${resource}`);
+  }
+
+  it('mostra carregando e depois o resumo e os eventos', async () => {
+    await search('dev-123');
+    expect(text()).toContain('Carregando');
+
+    pending('dev-123', 'summary').flush(summary);
+    pending('dev-123', 'events').flush({ items: events });
+    await fixture.whenStable();
+
+    expect(text()).not.toContain('Carregando');
+    expect(text()).toContain('US$ 1.234,50');
+    expect(text()).toContain('40,5 ACUs');
+    expect(text()).toContain('15/12/2026 10:30');
+  });
+
+  it('avisa quando a pessoa não tem consumo', async () => {
+    await search('ninguem');
+    pending('ninguem', 'events');
+    pending('ninguem', 'summary').flush(null, { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+
+    expect(text()).toContain('Nenhum consumo registrado para “ninguem”');
+  });
+
+  it('mostra erro quando a API falha', async () => {
+    await search('dev-123');
+    pending('dev-123', 'events');
+    pending('dev-123', 'summary').flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('[role=alert]')).not.toBeNull();
+  });
+
+  it('mantém o histórico visível quando o mês não tem consumo', async () => {
+    await search('dev-123');
+    pending('dev-123', 'summary').flush({ ...summary, total_events: 0, last_activity: null });
+    pending('dev-123', 'events').flush({ items: events });
+    await fixture.whenStable();
+
+    expect(text()).toContain('Sem consumo em 2026-12');
+    expect(text()).toContain('Eventos recentes');
+  });
+
+  it('cancela a busca anterior quando uma nova começa', async () => {
+    await search('dev-1');
+    const oldRequest = pending('dev-1', 'summary');
+    await search('dev-2');
+
+    expect(oldRequest.cancelled).toBe(true);
+  });
+
+  it('não chama a API sem developer_id', async () => {
+    await search('   ');
+
+    http.expectNone(() => true);
+    expect(text()).toContain('Informe o developer_id.');
+  });
+});

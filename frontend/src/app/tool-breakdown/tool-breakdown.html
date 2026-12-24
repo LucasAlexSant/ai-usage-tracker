@@ -1,0 +1,24 @@
+<h2>Consumo por ferramenta no mês</h2>
+<div class="table-wrapper">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Ferramenta</th>
+        <th scope="col" class="number">Quantidade</th>
+        <th scope="col" class="number">Eventos</th>
+        <th scope="col" class="number">Custo</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (tool of tools; track tool.id) {
+        @let usage = byTool()[tool.id];
+        <tr>
+          <th scope="row">{{ tool.name }}</th>
+          <td class="number">{{ usage.quantity | number: '1.0-6' }} {{ tool.unit }}</td>
+          <td class="number">{{ usage.events }}</td>
+          <td class="number">{{ usage.cost_usd | currency: 'USD' : 'symbol' : '1.2-6' }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
