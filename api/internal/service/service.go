@@ -1,0 +1,96 @@
+// Package service contém as regras de negócio: validação dos eventos e cálculo
+// do resumo mensal. Não conhece HTTP nem DynamoDB.
+package service
+
+import (
+	"context"
+	"fmt"
+	"time"
+)
+
+// Repository é o que o serviço precisa do armazenamento.
+type Repository interface {
+	// Save grava o evento ou devolve ErrDuplicateEvent se o event_id já existir.
+	Save(ctx context.Context, event Event) error
+	// ListRecent devolve até limit eventos, do mais recente para o mais antigo.
+	ListRecent(ctx context.Context, developerID string, limit int) ([]Event, error)
+	// ListByMonth devolve todos os eventos do mês (AAAA-MM, em UTC).
+	ListByMonth(ctx context.Context, developerID, month string) ([]Event, error)
+	Ping(ctx context.Context) error
+}
+
+type Service struct {
+	repo Repository
+	now  func() time.Time
+}
+
+// New recebe o relógio como parâmetro para que os testes controlem a data atual.
+func New(repo Repository, now func() time.Time) *Service {
+	return &Service{repo: repo, now: now}
+}
+
+func (s *Service) RegisterEvent(ctx context.Context, in EventInput) (Event, error) {
+	event, err := ParseEvent(in, s.now())
+	if err != nil {
+		return Event{}, err
+	}
+	if err := s.repo.Save(ctx, event); err != nil {
+		return Event{}, fmt.Errorf("gravar evento %s: %w", event.EventID, err)
+	}
+	return event, nil
+}
+
+func (s *Service) RecentEvents(ctx context.Context, developerID string, limit int) ([]Event, error) {
+	errs := &ValidationError{}
+	developerID = checkDeveloperID(developerID, errs)
+	if limit < 1 || limit > MaxLimit {
+		errs.add("limit", fmt.Sprintf("deve ser um número inteiro entre 1 e %d", MaxLimit))
+	}
+	if err := errs.orNil(); err != nil {
+		return nil, err
+	}
+
+	events, err := s.repo.ListRecent(ctx, developerID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("listar eventos: %w", err)
+	}
+	if len(events) == 0 {
+		return nil, ErrDeveloperNotFound
+	}
+	return events, nil
+}
+
+// MonthlySummary usa o mês corrente em UTC quando month é vazio. Quem tem
+// histórico mas não consumiu no mês recebe um resumo zerado; quem nunca
+// registrou eventos recebe ErrDeveloperNotFound.
+func (s *Service) MonthlySummary(ctx context.Context, developerID, month string) (Summary, error) {
+	errs := &ValidationError{}
+	developerID = checkDeveloperID(developerID, errs)
+	if month == "" {
+		month = s.now().UTC().Format(monthLayout)
+	} else if _, err := time.Parse(monthLayout, month); err != nil {
+		errs.add("month", "deve estar no formato AAAA-MM, ex.: 2026-12")
+	}
+	if err := errs.orNil(); err != nil {
+		return Summary{}, err
+	}
+
+	events, err := s.repo.ListByMonth(ctx, developerID, month)
+	if err != nil {
+		return Summary{}, fmt.Errorf("listar eventos do mês: %w", err)
+	}
+	if len(events) == 0 {
+		history, err := s.repo.ListRecent(ctx, developerID, 1)
+		if err != nil {
+			return Summary{}, fmt.Errorf("verificar histórico: %w", err)
+		}
+		if len(history) == 0 {
+			return Summary{}, ErrDeveloperNotFound
+		}
+	}
+	return Summarize(developerID, month, events), nil
+}
+
+func (s *Service) CheckHealth(ctx context.Context) error {
+	return s.repo.Ping(ctx)
+}
