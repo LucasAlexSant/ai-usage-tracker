@@ -20,7 +20,7 @@ post() {
     failures=$((failures + 1))
   fi
   if [[ "$status" == 400 ]]; then
-    echo "      ${response%$'\n'*}"
+    echo "      ${response%%$'\n'*}"
   fi
 }
 

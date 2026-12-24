@@ -118,12 +118,12 @@ func TestDuplicateEventIsNotStoredTwice(t *testing.T) {
 	}
 }
 
-// Cada item tem cerca de 9 KB, então 150 passam de 1 MB e obrigam o DynamoDB a
-// dividir a consulta em páginas.
+// O DynamoDB devolve no máximo 1 MB por página. Cinco itens de 300 KB passam
+// disso e obrigam a consulta a ler mais de uma.
 func TestMonthReadsAllPages(t *testing.T) {
 	repo := newTestRepository(t)
-	const total = 150
-	padding := fmt.Sprintf("%09000d", 0)
+	const total = 5
+	padding := fmt.Sprintf("%0300000d", 0)
 	start := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	for i := range total {
 		e := event(fmt.Sprintf("evento-%d", i), start.Add(time.Duration(i)*time.Minute))
