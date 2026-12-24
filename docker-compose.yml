@@ -1,0 +1,54 @@
+name: ai-usage-tracker
+
+services:
+  localstack:
+    # Versão fixa: a partir da 2026.03 a imagem exige conta e token.
+    image: localstack/localstack:4.14.0
+    ports:
+      - "127.0.0.1:4566:4566"
+    environment:
+      SERVICES: dynamodb
+      AWS_DEFAULT_REGION: us-east-1
+      TABLE_NAME: ${TABLE_NAME:-usage-events}
+    volumes:
+      - ./infra/localstack/init-aws.sh:/etc/localstack/init/ready.d/init-aws.sh:ro
+    healthcheck:
+      # Só fica saudável depois que o script de criação da tabela terminou com sucesso.
+      test: ["CMD-SHELL", "curl -sf localhost:4566/_localstack/init/ready | grep -q SUCCESSFUL"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  api:
+    build: ./api
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      TABLE_NAME: ${TABLE_NAME:-usage-events}
+      DYNAMODB_ENDPOINT: http://localstack:4566
+      AWS_REGION: us-east-1
+      # Credenciais fictícias: o SDK exige algum valor, o LocalStack não confere.
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+    depends_on:
+      localstack:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
