@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.angular/
+coverage/
+*.out
+.env
+.idea/
+.vscode/
+.DS_Store
