@@ -19,6 +19,8 @@ A primeira execução baixa as imagens e compila os projetos, o que leva alguns 
 | Serviço | Endereço |
 |---|---|
 | Tela | http://localhost:4200 |
+| Fluxo dos dados | http://localhost:4200/fluxo.html |
+| Swagger UI | http://localhost:4200/swagger.html |
 | API | http://localhost:8080 |
 | DynamoDB (LocalStack) | http://localhost:4566 |
 
@@ -52,7 +54,21 @@ Sem Go instalado, a partir da raiz do projeto: `docker run --rm $(docker build -
 
 Os testes cobrem as regras de validação, o cálculo do resumo, os status HTTP, os estados da tela e, contra o LocalStack, a ordem dos eventos, a virada do mês, os duplicados e a leitura de várias páginas.
 
+### Hipóteses de teste
+
+| Hipótese | Como verificar | Resultado esperado |
+|---|---|---|
+| Reenviar o mesmo evento preserva os totais | Execute o seed duas vezes | O segundo envio dos 18 eventos retorna 409. O resumo de `dev-123` em dezembro continua com 4 eventos e US$ 52,76. |
+| O mês filtra apenas o resumo | Consulte `dev-123` em outubro e dezembro de 2026 | O resumo passa de 1 para 4 eventos. O histórico mantém os 7 eventos em ordem decrescente. |
+| A API informa todos os problemas de um evento | Envie o exemplo inválido do Swagger | A resposta 400 aponta cinco campos inválidos. |
+| O horário do servidor é o limite para aceitar um evento | Execute os testes de validação em Go com relógio fixo | O instante atual é aceito. Um nanossegundo depois já é futuro. |
+| O resumo lê todas as páginas do DynamoDB | Execute `TestMonthReadsAllPages` com LocalStack | Os eventos após a primeira página também entram na consulta mensal. |
+
+Os totais acima pressupõem apenas os dados de exemplo. O [diagrama interativo](http://localhost:4200/fluxo.html) permite consultar os totais reais do ambiente.
+
 ## API
+
+Abra o [Swagger UI](http://localhost:4200/swagger.html) para executar as quatro rotas. Em `POST /events`, escolha o exemplo, clique em **Try it out** e depois em **Execute**. O exemplo válido grava um evento para `dev-demo`. A [especificação OpenAPI](frontend/public/openapi.yaml) acompanha o código.
 
 | Rota | Respostas |
 |---|---|
@@ -141,7 +157,7 @@ O custo dessa escolha é gravar dois itens por evento, em transação, o que con
 
 ## Decisões
 
-- **Tela e API na mesma origem.** O nginx encaminha `/developers/` para a API, então não é preciso CORS. No desenvolvimento com `npm start`, o `proxy.conf.json` faz o mesmo papel.
+- **Tela e API na mesma origem.** O nginx encaminha `/developers/`, `/events` e `/health` para a API. O painel e o Swagger usam esse proxy. No desenvolvimento com `npm start`, o `proxy.conf.json` faz o mesmo papel.
 - **Resumo calculado na leitura.** A API soma os eventos do mês a cada consulta. É simples e sempre reflete o que foi gravado.
 - **Mês em UTC.** Um evento das 22h de 30/11 em Brasília conta em dezembro. A tela mostra as datas em UTC para combinar com o resumo.
 - **Pessoa sem dados.** Quem nunca registrou eventos recebe 404. Quem tem histórico, mas não consumiu no mês, recebe 200 com o resumo zerado e `last_activity` nulo.
@@ -174,7 +190,6 @@ O `docker-compose.yml` já define todas.
 
 ## Uso de IA
 
-- **Codex:** ajudou a planejar o trabalho a partir do enunciado.
-- **Claude (Claude Code):** revisou o plano, pesquisou referências e escreveu o código, os testes, a infraestrutura e este README. Também executou os testes e a validação do ambiente.
+Usei Claude Code e Codex no planejamento, na implementação da API, da tela e do ambiente Docker, na documentação e na criação e execução de testes. Entre as hipóteses verificadas estão a duplicação de eventos, a virada do mês em UTC e o limite entre o horário atual e uma data futura.
 
 Referências consultadas, só pelas ideias: [deduplicação de eventos no OpenMeter](https://openmeter.io/docs/metering/events/usage-events), [transações do DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html) e [scripts de inicialização do LocalStack](https://docs.localstack.cloud/aws/capabilities/config/initialization-hooks/).
