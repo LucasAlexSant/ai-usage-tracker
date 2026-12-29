@@ -22,6 +22,11 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "{swagger-ui-bundle.js,swagger-ui.css,LICENSE,NOTICE}",
+                "input": "node_modules/swagger-ui-dist",
+                "output": "swagger"
               }
             ],
             "styles": ["src/styles.css"]

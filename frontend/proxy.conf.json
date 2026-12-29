@@ -1,3 +1,5 @@
 {
-  "/developers": { "target": "http://localhost:8080" }
+  "/developers/**": { "target": "http://localhost:8080" },
+  "/events": { "target": "http://localhost:8080" },
+  "/health": { "target": "http://localhost:8080" }
 }

@@ -1,0 +1,181 @@
+openapi: 3.0.3
+info:
+  title: AI Usage Tracker
+  version: 1.0.0
+  description: |
+    Após o seed, consulte dev-123 em 2026-12. O exemplo de POST grava um evento
+    para dev-demo. Repita o envio para verificar o 409. O cabeçalho X-Request-ID
+    permite localizar a requisição nos logs.
+servers:
+  - url: /
+    description: API via proxy local
+paths:
+  /events:
+    post:
+      summary: Registrar consumo
+      description: O identificador é único em toda a tabela. O corpo tem limite de 1 MiB.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Event' }
+            examples:
+              valido:
+                value: { event_id: 8f14e45f-ceea-4c6a-a1b2-3d4e5f6a7b8c, developer_id: dev-demo, tool: devin, quantity: 2, cost_usd: 4.50, timestamp: '2026-12-15T10:30:00Z' }
+              invalido:
+                value: { event_id: abc, developer_id: dev-demo, tool: outro, quantity: 0, cost_usd: -1, timestamp: 'ontem' }
+      responses:
+        '201':
+          description: Evento gravado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Event' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '409':
+          description: event_id já registrado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Errors' }
+        '500': { $ref: '#/components/responses/Internal' }
+  /developers/{developer_id}/events:
+    get:
+      summary: Listar eventos do mais recente ao mais antigo
+      description: Inclui todos os meses.
+      parameters:
+        - $ref: '#/components/parameters/Developer'
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Histórico recente
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/RecentEvent' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '404': { $ref: '#/components/responses/Missing' }
+        '500': { $ref: '#/components/responses/Internal' }
+  /developers/{developer_id}/summary:
+    get:
+      summary: Consultar consumo mensal por ferramenta
+      parameters:
+        - $ref: '#/components/parameters/Developer'
+        - name: month
+          in: query
+          description: O padrão é o mês corrente em UTC.
+          schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$', example: '2026-12' }
+      responses:
+        '200':
+          description: Totais do mês. Para pessoa com histórico e mês sem uso, os totais são zero e a última atividade é nula.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Summary' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '404': { $ref: '#/components/responses/Missing' }
+        '500': { $ref: '#/components/responses/Internal' }
+  /health:
+    get:
+      summary: Verificar acesso ao DynamoDB
+      responses:
+        '200':
+          description: Tabela disponível
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [ok] }
+        '503':
+          description: DynamoDB indisponível
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [unavailable] }
+components:
+  parameters:
+    Developer:
+      in: path
+      name: developer_id
+      required: true
+      schema: { type: string, minLength: 1, example: dev-123 }
+  responses:
+    Invalid:
+      description: Erros de validação por campo
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Errors' }
+    Missing:
+      description: Pessoa sem histórico
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Errors' }
+    Internal:
+      description: Erro interno
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Errors' }
+  schemas:
+    RecentEvent:
+      type: object
+      required: [event_id, tool, quantity, cost_usd, timestamp]
+      properties:
+        event_id: { type: string, format: uuid }
+        tool: { type: string, enum: [devin, copilot, bedrock] }
+        quantity:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 1000000000000000
+          description: ACUs no Devin, requisições no Copilot e tokens no Bedrock.
+        cost_usd: { type: number, minimum: 0, maximum: 1000000000000000 }
+        timestamp: { type: string, format: date-time, description: Instante com fuso até o horário atual. }
+    Event:
+      allOf:
+        - $ref: '#/components/schemas/RecentEvent'
+        - type: object
+          required: [developer_id]
+          properties:
+            developer_id: { type: string, minLength: 1, description: Até 128 bytes após remover espaços das bordas. }
+    ToolUsage:
+      type: object
+      required: [quantity, cost_usd, events]
+      properties:
+        quantity: { type: number }
+        cost_usd: { type: number }
+        events: { type: integer }
+    Summary:
+      type: object
+      required: [developer_id, month, total_cost_usd, total_events, by_tool, last_activity]
+      properties:
+        developer_id: { type: string }
+        month: { type: string }
+        total_cost_usd: { type: number }
+        total_events: { type: integer }
+        last_activity: { type: string, format: date-time, nullable: true }
+        by_tool:
+          type: object
+          required: [devin, copilot, bedrock]
+          properties:
+            devin: { $ref: '#/components/schemas/ToolUsage' }
+            copilot: { $ref: '#/components/schemas/ToolUsage' }
+            bedrock: { $ref: '#/components/schemas/ToolUsage' }
+    Errors:
+      type: object
+      required: [errors]
+      properties:
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }

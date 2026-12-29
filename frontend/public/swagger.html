@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>API | AI Usage Tracker</title>
+  <link rel="stylesheet" href="/swagger/swagger-ui.css">
+</head>
+<body>
+  <nav style="padding:1rem 4%;font:16px system-ui"><a href="/">Painel</a> · <a href="/fluxo.html">Fluxo dos dados</a> · <a href="/openapi.yaml">OpenAPI</a></nav>
+  <main id="swagger-ui"></main>
+  <script src="/swagger/swagger-ui-bundle.js"></script>
+  <script>
+    SwaggerUIBundle({
+      url: '/openapi.yaml',
+      dom_id: '#swagger-ui',
+      validatorUrl: null,
+      deepLinking: true,
+      defaultModelsExpandDepth: -1
+    });
+  </script>
+</body>
+</html>
