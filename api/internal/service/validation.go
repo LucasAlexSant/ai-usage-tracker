@@ -16,8 +16,6 @@ const (
 	maxDeveloperIDLength = 128
 	// maxNumber fica longe de qualquer consumo real e dentro do que o DynamoDB aceita.
 	maxNumber = 1e15
-	// clockTolerance absorve pequenas diferenças entre o relógio do cliente e o da API.
-	clockTolerance = time.Minute
 
 	monthLayout = "2006-01"
 	msgRequired = "é obrigatório"
@@ -83,7 +81,7 @@ func ParseEvent(in EventInput, now time.Time) (Event, error) {
 		timestamp = timestamp.UTC()
 		if err != nil || timestamp.Year() < 1 {
 			errs.add("timestamp", "deve estar no formato ISO-8601 com fuso, ex.: 2026-12-15T10:30:00Z")
-		} else if timestamp.After(now.Add(clockTolerance)) {
+		} else if timestamp.After(now) {
 			errs.add("timestamp", "não pode estar no futuro")
 		}
 		event.Timestamp = timestamp

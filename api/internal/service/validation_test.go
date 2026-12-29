@@ -90,7 +90,8 @@ func TestParseEventFieldRules(t *testing.T) {
 		{"data sem fuso", "timestamp", `"2026-12-15T10:30:00"`, true},
 		{"dia inexistente", "timestamp", `"2026-02-30T10:30:00Z"`, true},
 		{"data no futuro", "timestamp", `"2026-12-23T12:01:01Z"`, true},
-		{"dentro da tolerância do relógio", "timestamp", `"2026-12-23T12:01:00Z"`, false},
+		{"instante atual", "timestamp", `"2026-12-23T12:00:00Z"`, false},
+		{"um nanossegundo no futuro", "timestamp", `"2026-12-23T12:00:00.000000001Z"`, true},
 		// 23:00 do dia 23 em UTC+14 já passou quando são 12:00 UTC.
 		{"fuso à frente mas já ocorrido", "timestamp", `"2026-12-23T23:00:00+14:00"`, false},
 	}

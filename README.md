@@ -147,7 +147,7 @@ O custo dessa escolha é gravar dois itens por evento, em transação, o que con
 - **Pessoa sem dados.** Quem nunca registrou eventos recebe 404. Quem tem histórico, mas não consumiu no mês, recebe 200 com o resumo zerado e `last_activity` nulo.
 - **Ferramentas sem uso.** As três sempre aparecem em `by_tool`, com zero quando não há consumo.
 - **`limit` fora de 1 a 100.** Responde 400, em vez de ajustar o valor sem avisar.
-- **Data no futuro.** Há uma tolerância de 1 minuto para diferenças de relógio entre cliente e servidor.
+- **Data no futuro.** A API aceita o instante atual e rejeita qualquer instante posterior ao horário do servidor.
 - **Limites extras.** `developer_id` aceita até 128 bytes, e `quantity` e `cost_usd` vão até 10¹⁵, para um valor absurdo virar 400 e não uma falha do banco.
 - **Valores decimais.** Os totais são arredondados em 6 casas. Isso remove o ruído da soma em `float64` e mantém custos menores que um centavo.
 - **Logs em JSON.** Cada requisição tem um `request_id`, também devolvido no cabeçalho `X-Request-ID`. O detalhe de um erro interno fica só no log.
