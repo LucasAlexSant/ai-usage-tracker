@@ -183,6 +183,19 @@ func TestDatabaseFailure(t *testing.T) {
 	}
 }
 
+func TestFailedPageDiscardsPartialSummary(t *testing.T) {
+	// O repositório entrega uma página e falha ao buscar a próxima.
+	api := newAPI(&fakeRepository{
+		events: []service.Event{{DeveloperID: "dev-123", Tool: "bedrock", CostUSD: 10, Timestamp: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)}},
+		err:    errors.New("segunda página indisponível"),
+	})
+	var got errorResponse
+	decode(t, send(api, "GET", "/developers/dev-123/summary?month=2026-12", ""), http.StatusInternalServerError, &got)
+	if len(got.Errors) != 1 || got.Errors[0].Field != "internal" {
+		t.Errorf("erro de leitura = %+v", got.Errors)
+	}
+}
+
 func decode(t *testing.T, response *httptest.ResponseRecorder, wantStatus int, target any) {
 	t.Helper()
 	if response.Code != wantStatus {
