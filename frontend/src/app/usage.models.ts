@@ -1,4 +1,10 @@
-export type Tool = 'devin' | 'copilot' | 'bedrock';
+export const TOOLS = [
+  { id: 'devin', name: 'Devin', unit: 'ACUs' },
+  { id: 'copilot', name: 'GitHub Copilot', unit: 'requisições' },
+  { id: 'bedrock', name: 'Amazon Bedrock', unit: 'tokens' },
+] as const;
+
+export type Tool = (typeof TOOLS)[number]['id'];
 
 export interface ToolUsage {
   quantity: number;
@@ -34,9 +40,3 @@ export interface Usage {
   summary: Summary;
   events: UsageEvent[];
 }
-
-export const TOOLS: readonly { id: Tool; name: string; unit: string }[] = [
-  { id: 'devin', name: 'Devin', unit: 'ACUs' },
-  { id: 'copilot', name: 'GitHub Copilot', unit: 'requisições' },
-  { id: 'bedrock', name: 'Amazon Bedrock', unit: 'tokens' },
-];

@@ -3,6 +3,8 @@ import { Component, input } from '@angular/core';
 
 import { TOOLS, UsageEvent } from '../usage.models';
 
+const toolById = new Map(TOOLS.map((tool) => [tool.id, tool]));
+
 @Component({
   selector: 'app-event-list',
   imports: [CurrencyPipe, DatePipe, DecimalPipe],
@@ -11,5 +13,5 @@ import { TOOLS, UsageEvent } from '../usage.models';
 export class EventList {
   readonly events = input.required<UsageEvent[]>();
 
-  protected readonly toolById = new Map(TOOLS.map((tool) => [tool.id, tool]));
+  protected readonly toolById = toolById;
 }
