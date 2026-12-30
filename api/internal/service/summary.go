@@ -48,9 +48,10 @@ func (summary *Summary) add(events []Event) {
 		usage.Events++
 		summary.ByTool[event.Tool] = usage
 
-		if summary.LastActivity == nil || event.Timestamp.After(*summary.LastActivity) {
-			timestamp := event.Timestamp
-			summary.LastActivity = &timestamp
+		if summary.LastActivity == nil {
+			summary.LastActivity = new(event.Timestamp)
+		} else if event.Timestamp.After(*summary.LastActivity) {
+			*summary.LastActivity = event.Timestamp
 		}
 	}
 }
