@@ -35,6 +35,10 @@ button {
   cursor: pointer;
 }
 
+input[aria-invalid='true'] {
+  border-color: #b3261e;
+}
+
 small {
   color: #b3261e;
 }

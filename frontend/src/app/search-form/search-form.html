@@ -1,22 +1,35 @@
-<form [formGroup]="form" (ngSubmit)="submit()">
+<form [formGroup]="form" (ngSubmit)="submit()" aria-label="Consultar consumo">
   <div class="field">
+    @let invalidId = form.controls.developerId.touched && form.controls.developerId.invalid;
     <label for="developer-id">developer_id</label>
     <input
       id="developer-id"
       formControlName="developerId"
       placeholder="dev-123"
       autocomplete="off"
+      required
+      [attr.aria-invalid]="invalidId"
+      [attr.aria-describedby]="invalidId ? 'developer-id-error' : null"
     />
-    @if (form.controls.developerId.touched && form.controls.developerId.invalid) {
-      <small>Informe o developer_id.</small>
+    @if (invalidId) {
+      <small id="developer-id-error">Informe o developer_id.</small>
     }
   </div>
 
   <div class="field">
+    @let invalidMonth = form.controls.month.touched && form.controls.month.invalid;
     <label for="month">Mês (UTC)</label>
-    <input id="month" type="month" formControlName="month" placeholder="AAAA-MM" />
-    @if (form.controls.month.touched && form.controls.month.invalid) {
-      <small>Informe o mês no formato AAAA-MM.</small>
+    <input
+      id="month"
+      type="month"
+      formControlName="month"
+      placeholder="AAAA-MM"
+      required
+      [attr.aria-invalid]="invalidMonth"
+      [attr.aria-describedby]="invalidMonth ? 'month-error' : null"
+    />
+    @if (invalidMonth) {
+      <small id="month-error">Informe o mês no formato AAAA-MM.</small>
     }
   </div>
 
