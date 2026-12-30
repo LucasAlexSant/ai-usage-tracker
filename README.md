@@ -190,6 +190,6 @@ O `docker-compose.yml` já define todas.
 
 ## Uso de IA
 
-Usei Claude Code e Codex no planejamento, na implementação da API, da tela e do ambiente Docker, na documentação e na criação e execução de testes. Entre as hipóteses verificadas estão a duplicação de eventos, a virada do mês em UTC e o limite entre o horário atual e uma data futura.
+Usei IA para planejar e implementar a API, a tela e o ambiente Docker, escrever a documentação e criar e executar testes. As [hipóteses de teste](#hipóteses-de-teste) mostram como conferi as regras de negócio.
 
 Referências consultadas, só pelas ideias: [deduplicação de eventos no OpenMeter](https://openmeter.io/docs/metering/events/usage-events), [transações do DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html) e [scripts de inicialização do LocalStack](https://docs.localstack.cloud/aws/capabilities/config/initialization-hooks/).
