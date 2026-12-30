@@ -12,7 +12,7 @@ async function request(path, expected, event) {
   const body = await response.text();
   assert.ok(expected.includes(response.status),
     `${method} ${path} retornou ${response.status}: ${body.slice(0, 250)}`);
-  console.log(`${method} ${path} → ${response.status}`);
+  console.log(`${method} ${path.split('&next_token=')[0]} → ${response.status}`);
   return response.headers.get('content-type')?.includes('application/json')
     ? JSON.parse(body)
     : body;
@@ -48,6 +48,15 @@ await request('/events', [201, 409], previous);
 const base = '/developers/' + event.developer_id;
 const history = await request(base + '/events?limit=2', [200]);
 assert.deepEqual(history.items.map(item => item.event_id), [event.event_id, previous.event_id]);
+assert.equal(history.next_token, undefined);
+
+const first = await request(base + '/events?limit=1', [200]);
+assert.ok(first.next_token);
+assert.deepEqual(first.items, [history.items[0]]);
+const next = await request(base + '/events?limit=1&next_token=' + first.next_token, [200]);
+assert.deepEqual(next.items, [history.items[1]]);
+assert.equal(next.next_token, undefined);
+await request(base + '/events?next_token=invalido', [400]);
 
 const summary = await request(base + '/summary?month=2025-02', [200]);
 assert.equal(summary.total_events, 1);
