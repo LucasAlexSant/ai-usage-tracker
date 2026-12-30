@@ -5,16 +5,30 @@
 set -euo pipefail
 
 API_URL="${API_URL:-http://localhost:8080}"
+API_URL="${API_URL%/}"
+created=0
+duplicates=0
+invalid=0
 failures=0
 
 # post <descrição> <status aceitos> <json>
 post() {
   local description="$1" expected="$2" body="$3" response status
-  response=$(curl -sS -w '\n%{http_code}' -X POST "$API_URL/events" \
-    -H 'Content-Type: application/json' -d "$body")
+  response=$(curl -sS --max-time 15 -w '\n%{http_code}' "$API_URL/events" \
+    -H 'Content-Type: application/json' -d "$body") || {
+    echo "Falha de comunicação ao enviar $description" >&2
+    exit 1
+  }
   status="${response##*$'\n'}"
   if [[ " $expected " == *" $status "* ]]; then
-    echo "[$status] $description"
+    case "$status" in
+      201) ((++created)) ;;
+      409) ((++duplicates)) ;;
+      400) ((++invalid)) ;;
+    esac
+    if [[ "$status" == 400 || "${VERBOSE:-0}" == 1 ]]; then
+      echo "[$status] $description"
+    fi
   else
     echo "[$status] $description: esperado $expected"
     failures=$((failures + 1))
@@ -32,12 +46,11 @@ event() {
     "{\"event_id\":\"$id\",\"developer_id\":\"$2\",\"tool\":\"$3\",\"quantity\":$4,\"cost_usd\":$5,\"timestamp\":\"$6\"}"
 }
 
-curl -sf "$API_URL/health" >/dev/null || {
+curl -sf --max-time 5 "$API_URL/health" >/dev/null || {
   echo "A API não respondeu em $API_URL. Rode 'docker compose up' antes." >&2
   exit 1
 }
 
-echo "== Eventos válidos (201 na primeira vez, 409 se já existirem)"
 event  1 dev-123 devin   8.5    19.13  2026-10-14T13:20:00Z
 event  2 dev-123 copilot 120    4.80   2026-11-05T09:15:00Z
 event  3 dev-123 bedrock 48000  18.34  2026-11-18T17:40:00Z
@@ -57,8 +70,7 @@ event 16 dev-789 bedrock 64000  24.45  2026-12-08T13:55:00Z
 event 17 dev-789 devin   10.75  24.19  2026-12-16T10:10:00Z
 event 18 dev-789 copilot 60     2.40   2026-12-19T17:20:00Z
 
-echo
-echo "== Eventos inválidos (400 com todos os erros)"
+echo "== Validações esperadas"
 post "ferramenta e quantidade inválidas" 400 \
   '{"event_id":"00000000-0000-4000-8000-000000000101","developer_id":"dev-123","tool":"chatgpt","quantity":0,"cost_usd":1.5,"timestamp":"2026-12-15T10:30:00Z"}'
 post "custo negativo e data no futuro" 400 \
@@ -67,6 +79,7 @@ post "todos os campos com problema" 400 \
   '{"event_id":"abc","developer_id":"","tool":null,"quantity":"dez","timestamp":"ontem"}'
 
 echo
+echo "$created criados (201) · $duplicates repetidos (409) · $invalid inválidos (400)"
 if ((failures > 0)); then
   echo "$failures envio(s) com resposta inesperada." >&2
   exit 1
