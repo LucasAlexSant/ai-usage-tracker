@@ -91,6 +91,30 @@ describe('App', () => {
     expect(text()).toContain('Nenhum consumo registrado para “ninguem”');
   });
 
+  it('preserva unidades e custos abaixo de um centavo na virada do mês em UTC', async () => {
+    const timestamp = '2026-11-30T22:15:00-03:00';
+    const token = { event_id: 'b', tool: 'bedrock', quantity: 10, cost_usd: 0.000123, timestamp };
+    await search('dev-123');
+    pending('dev-123', 'summary').flush({
+      ...summary,
+      last_activity: timestamp,
+      total_cost_usd: 0.040123,
+      by_tool: {
+        devin: { quantity: 0, cost_usd: 0, events: 0 },
+        copilot: { quantity: 2, cost_usd: 0.04, events: 1 },
+        bedrock: { quantity: 10, cost_usd: 0.000123, events: 1 },
+      },
+    });
+    pending('dev-123', 'events').flush({ items: [token] });
+    await fixture.whenStable();
+
+    expect(text()).toContain('2 requisições');
+    expect(text()).toContain('10 tokens');
+    expect(text()).toContain('US$ 0,040123');
+    expect(text()).toContain('US$ 0,000123');
+    expect(text()).toContain('01/12/2026 01:15 UTC');
+  });
+
   it('distingue uma consulta inválida de uma falha do servidor', async () => {
     await search('dev-123');
     pending('dev-123', 'summary');
