@@ -3,6 +3,7 @@
     @let invalidId = form.controls.developerId.touched && form.controls.developerId.invalid;
     <label for="developer-id">developer_id</label>
     <input
+      #developer
       id="developer-id"
       formControlName="developerId"
       placeholder="dev-123"
@@ -20,6 +21,7 @@
     @let invalidMonth = form.controls.month.touched && form.controls.month.invalid;
     <label for="month">Mês (UTC)</label>
     <input
+      #month
       id="month"
       type="month"
       formControlName="month"

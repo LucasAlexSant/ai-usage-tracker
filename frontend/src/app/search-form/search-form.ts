@@ -1,4 +1,4 @@
-import { Component, inject, output } from '@angular/core';
+import { Component, ElementRef, inject, output, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { UsageQuery } from '../usage.models';
@@ -11,6 +11,8 @@ import { UsageQuery } from '../usage.models';
 })
 export class SearchForm {
   readonly search = output<UsageQuery>();
+  private readonly developer = viewChild.required<ElementRef<HTMLInputElement>>('developer');
+  private readonly month = viewChild.required<ElementRef<HTMLInputElement>>('month');
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     developerId: ['', [Validators.required, Validators.pattern(/\S/)]],
@@ -24,6 +26,8 @@ export class SearchForm {
   protected submit(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      const field = this.form.controls.developerId.invalid ? this.developer() : this.month();
+      field.nativeElement.focus();
       return;
     }
     const { developerId, month } = this.form.getRawValue();

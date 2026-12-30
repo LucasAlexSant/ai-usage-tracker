@@ -120,5 +120,19 @@ describe('App', () => {
 
     http.expectNone(() => true);
     expect(text()).toContain('Informe o developer_id.');
+    expect(document.activeElement?.id).toBe('developer-id');
+    expect(document.activeElement?.getAttribute('aria-describedby')).toBe('developer-id-error');
+  });
+
+  it('direciona o foco ao mês vazio sem consultar a API', async () => {
+    const month = fixture.nativeElement.querySelector('#month') as HTMLInputElement;
+    month.value = '';
+    month.dispatchEvent(new Event('input'));
+    await search('dev-123');
+
+    http.expectNone(() => true);
+    expect(document.activeElement).toBe(month);
+    expect(month.getAttribute('aria-invalid')).toBe('true');
+    expect(month.getAttribute('aria-describedby')).toBe('month-error');
   });
 });
