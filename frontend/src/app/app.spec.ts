@@ -48,6 +48,8 @@ describe('App', () => {
     await fixture.whenStable();
   });
 
+  afterEach(() => http.verify());
+
   async function search(developerId: string): Promise<void> {
     const input = fixture.nativeElement.querySelector('#developer-id') as HTMLInputElement;
     input.value = developerId;
@@ -107,12 +109,18 @@ describe('App', () => {
     expect(text()).toContain('Eventos recentes');
   });
 
-  it('cancela a busca anterior quando uma nova começa', async () => {
+  it('cancela as duas chamadas anteriores e mostra apenas a nova busca', async () => {
     await search('dev-1');
-    const oldRequest = pending('dev-1', 'summary');
-    await search('dev-2');
+    const oldSummary = pending('dev-1', 'summary');
+    const oldHistory = pending('dev-1', 'events');
+    await search('  dev-123  ');
 
-    expect(oldRequest.cancelled).toBe(true);
+    expect(oldSummary.cancelled).toBe(true);
+    expect(oldHistory.cancelled).toBe(true);
+    pending('dev-123', 'summary').flush(summary);
+    pending('dev-123', 'events').flush({ items: events });
+    await fixture.whenStable();
+    expect(text()).toContain('US$ 1.234,50');
   });
 
   it('não chama a API sem developer_id', async () => {
