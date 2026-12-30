@@ -1,38 +1,23 @@
 # AI Usage Tracker
 
-Registra o consumo de ferramentas de IA (Devin, GitHub Copilot e Amazon Bedrock) e mostra quanto cada pessoa desenvolvedora usou no mês.
-
-- **API** em Go com `net/http`
-- **DynamoDB** no LocalStack
-- **Tela** em Angular, servida por nginx
+API Go e painel Angular para consultar custos de Devin, Copilot e Bedrock por pessoa e mês. O DynamoDB roda no LocalStack, sem conta AWS.
 
 ## Como rodar
 
-Só é preciso ter o Docker com Compose. Não há conta, token ou configuração manual.
+Na raiz do projeto, com Docker Compose:
 
 ```bash
 docker compose up
 ```
 
-A primeira execução baixa as imagens e compila os projetos, o que leva alguns minutos. Depois:
+Quando os serviços estiverem prontos, execute `bash scripts/seed.sh` em outro terminal com Bash e curl (Git Bash no Windows).
 
-| Serviço | Endereço |
-|---|---|
-| Tela | http://localhost:4200 |
-| Fluxo dos dados | http://localhost:4200/fluxo.html |
-| Swagger UI | http://localhost:4200/swagger.html |
-| API | http://localhost:8080 |
-| DynamoDB (LocalStack) | http://localhost:4566 |
+Abra o [painel](http://localhost:4200) e consulte **dev-123** em **2026-12**. O seed gera 4 eventos no mês, US$ 52,76 de custo e 7 eventos no histórico. Também há dados de `dev-456` e `dev-789`.
 
-Com tudo no ar, carregue os dados de exemplo em outro terminal. No Windows, use o Git Bash.
+[Fluxo dos dados](http://localhost:4200/fluxo.html) · [Swagger UI](http://localhost:4200/swagger.html) · [Saúde da API](http://localhost:8080/health)
 
-```bash
-./scripts/seed.sh
-```
-
-O script envia 18 eventos válidos de três pessoas (outubro a dezembro de 2026) e 3 inválidos. Na tela, consulte `dev-123`, `dev-456` ou `dev-789` no mês `2026-12`.
-
-Os dados ficam só na memória do LocalStack. Depois de um `docker compose down`, rode o seed de novo.
+- Para ver cada envio, use `VERBOSE=1 bash scripts/seed.sh`. Pode repetir sem duplicar o consumo.
+- Após alterar o código, use `docker compose up --build`. O LocalStack perde os dados ao remover o contêiner com `docker compose down`.
 
 ## Como testar
 
@@ -68,58 +53,26 @@ Os totais acima pressupõem apenas os dados de exemplo. O [diagrama interativo](
 
 ## API
 
-Abra o [Swagger UI](http://localhost:4200/swagger.html) para executar as quatro rotas. Em `POST /events`, escolha o exemplo, clique em **Try it out** e depois em **Execute**. O exemplo válido grava um evento para `dev-demo`. A [especificação OpenAPI](frontend/public/openapi.yaml) acompanha o código.
+O [Swagger UI](http://localhost:4200/swagger.html) inclui exemplos válidos e inválidos. Envie o exemplo válido duas vezes para ver o conflito por ID repetido. O exemplo usa `dev-demo` para preservar os totais do seed.
 
 | Rota | Respostas |
 |---|---|
-| `POST /events` | 201, 400 ou 409 se o `event_id` já existir |
-| `GET /developers/{developer_id}/events?limit=20` | 200, 400 ou 404 |
-| `GET /developers/{developer_id}/summary?month=2026-12` | 200, 400 ou 404 |
-| `GET /health` | 200 ou 503 se o DynamoDB não responder |
-
-Evento válido:
+| `POST /events` | 201 criado, 400 inválido ou 409 duplicado |
+| `GET /developers/{id}/events?limit=20` | 200, 400 ou 404 |
+| `GET /developers/{id}/summary?month=2026-12` | 200, 400 ou 404 |
+| `GET /health` | 200 disponível ou 503 indisponível |
 
 ```bash
-curl -i -X POST http://localhost:8080/events -d '{
+curl -i http://localhost:8080/events -H 'Content-Type: application/json' -d '{
   "event_id": "8f14e45f-ceea-4c6a-a1b2-3d4e5f6a7b8c",
-  "developer_id": "dev-123",
-  "tool": "copilot",
-  "quantity": 10,
-  "cost_usd": 2.50,
-  "timestamp": "2026-12-20T10:30:00Z"
+  "developer_id": "dev-demo", "tool": "devin",
+  "quantity": 2, "cost_usd": 4.50, "timestamp": "2026-12-15T10:30:00Z"
 }'
+curl "http://localhost:8080/developers/dev-demo/events?limit=2"
+curl "http://localhost:8080/developers/dev-demo/summary?month=2026-12"
 ```
 
-Evento inválido, com todos os erros na resposta:
-
-```bash
-curl -i -X POST http://localhost:8080/events -d '{
-  "event_id": "8f14e45f-ceea-4c6a-a1b2-3d4e5f6a7b8d",
-  "developer_id": "dev-123",
-  "tool": "chatgpt",
-  "quantity": 0,
-  "cost_usd": 1,
-  "timestamp": "2026-12-20T10:30:00Z"
-}'
-```
-
-```json
-{
-  "errors": [
-    { "field": "tool", "message": "deve ser um de: devin, copilot, bedrock" },
-    { "field": "quantity", "message": "deve ser maior que 0" }
-  ]
-}
-```
-
-Consultas:
-
-```bash
-curl "http://localhost:8080/developers/dev-123/events?limit=2"
-curl "http://localhost:8080/developers/dev-123/summary?month=2026-12"
-```
-
-Todos os erros usam o mesmo formato `errors`.
+O [contrato OpenAPI](frontend/public/openapi.yaml) descreve os campos, limites e erros. Para investigar um erro interno (500), procure o valor de `X-Request-ID` nos logs de `docker compose logs api`.
 
 ## Organização
 
