@@ -37,7 +37,17 @@ assert.deepEqual(invalid.errors.map(error => error.field).sort(), ['quantity', '
 
 await request('/events', [201, 409], event);
 await request('/events', [409], event);
+const previous = {
+  ...event,
+  event_id: '7c6f005b-cf39-4c7a-b2fa-268141ced101',
+  timestamp: '2025-01-31T23:59:59Z',
+};
+await request('/events', [201, 409], previous);
+
 const base = '/developers/' + event.developer_id;
+const history = await request(base + '/events?limit=2', [200]);
+assert.deepEqual(history.items.map(item => item.event_id), [event.event_id, previous.event_id]);
+
 const summary = await request(base + '/summary?month=2025-02', [200]);
 assert.equal(summary.total_events, 1);
 assert.equal(summary.total_cost_usd, event.cost_usd);
