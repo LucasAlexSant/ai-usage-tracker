@@ -1,5 +1,7 @@
 .PHONY: help up down logs seed
-.PHONY: test test-api test-frontend build-api-test
+.PHONY: test test-api test-frontend build-api-test integration
+
+COMPOSE_PROJECT_NAME ?= ai-usage-tracker
 
 help:
 	@echo "make up      - Compila os servicos e aguarda o ambiente ficar pronto"
@@ -7,6 +9,7 @@ help:
 	@echo "make logs    - Acompanha os logs dos servicos"
 	@echo "make down    - Encerra os servicos e descarta os dados locais"
 	@echo "make test    - Roda test-api e test-frontend usando Docker"
+	@echo "make integration - Testa o repositorio com o LocalStack"
 
 up:
 	docker compose up -d --build --wait
@@ -31,3 +34,9 @@ test-api: build-api-test
 test-frontend:
 	docker build --target build -t ai-usage-tracker-test-frontend frontend
 	docker run --rm ai-usage-tracker-test-frontend npm test -- --watch=false
+
+integration: build-api-test
+	docker compose up -d --wait localstack
+	docker run --rm --network "$(COMPOSE_PROJECT_NAME)_default" \
+		-e TEST_DYNAMODB_ENDPOINT=http://localstack:4566 \
+		ai-usage-tracker-test-api go test -v -count=1 ./internal/repository
