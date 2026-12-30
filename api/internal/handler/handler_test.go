@@ -126,6 +126,20 @@ func TestCreateEventInvalid(t *testing.T) {
 	}
 }
 
+func TestSummaryOnlyUsesTheRequestedDeveloper(t *testing.T) {
+	api := newAPI(&fakeRepository{})
+	body := eventBody(idA, "2026-12-01T01:00:00Z")
+	other := strings.NewReplacer(idA, idB, "dev-123", "dev-1234").Replace(body)
+	for _, raw := range []string{body, other} {
+		decode(t, send(api, "POST", "/events", raw), http.StatusCreated, &eventResponse{})
+	}
+	var summary service.Summary
+	decode(t, send(api, "GET", "/developers/dev-123/summary", ""), http.StatusOK, &summary)
+	if summary.TotalEvents != 1 || summary.TotalCostUSD != 2.5 {
+		t.Errorf("resumo inclui consumo de outra pessoa: %+v", summary)
+	}
+}
+
 func TestCreateEventDuplicate(t *testing.T) {
 	repo := &fakeRepository{}
 	api := newAPI(repo)
