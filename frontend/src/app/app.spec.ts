@@ -76,6 +76,7 @@ describe('App', () => {
     await fixture.whenStable();
 
     expect(text()).not.toContain('Carregando');
+    expect(text()).toContain('Resumo de 2026-12 · dev-123');
     expect(text()).toContain('US$ 1.234,50');
     expect(text()).toContain('40,5 ACUs');
     expect(text()).toContain('15/12/2026 10:30');
