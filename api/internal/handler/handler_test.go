@@ -217,6 +217,23 @@ func TestDatabaseFailure(t *testing.T) {
 	}
 }
 
+func TestRequestIDLinksResponseToLog(t *testing.T) {
+	var logs strings.Builder
+	logger := slog.New(slog.NewJSONHandler(&logs, nil))
+	api := New(service.New(&fakeRepository{}, time.Now), logger)
+	resp := send(api, "GET", "/developers/desconhecido/events", "")
+	var entry struct {
+		RequestID string `json:"request_id"`
+		Status    int    `json:"status"`
+	}
+	if err := json.Unmarshal([]byte(logs.String()), &entry); err != nil {
+		t.Fatal(err)
+	}
+	if id := resp.Header().Get("X-Request-ID"); id == "" || entry.RequestID != id || entry.Status != http.StatusNotFound {
+		t.Errorf("X-Request-ID = %q, log = %+v", id, entry)
+	}
+}
+
 func TestFailedPageDiscardsPartialSummary(t *testing.T) {
 	// O repositório entrega uma página e falha ao buscar a próxima.
 	api := newAPI(&fakeRepository{
