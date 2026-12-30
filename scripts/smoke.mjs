@@ -19,6 +19,7 @@ async function request(path, expected, event) {
 }
 
 assert.match(await request('/', [200]), /<app-root/);
+assert.match(await request('/fluxo.html', [200]), /dev-123/);
 assert.match(await request('/swagger.html', [200]), /SwaggerUIBundle/);
 assert.match(await request('/openapi.yaml', [200]), /^openapi:/);
 assert.deepEqual(await request('/health', [200]), { status: 'ok' });
@@ -52,3 +53,9 @@ const summary = await request(base + '/summary?month=2025-02', [200]);
 assert.equal(summary.total_events, 1);
 assert.equal(summary.total_cost_usd, event.cost_usd);
 assert.equal(summary.by_tool.devin.quantity, event.quantity);
+
+const empty = await request(base + '/summary?month=2024-12', [200]);
+assert.equal(empty.total_events, 0);
+assert.equal(empty.last_activity, null);
+await request(base + '/events?limit=101', [400]);
+await request(base + '/summary?month=abc', [400]);
