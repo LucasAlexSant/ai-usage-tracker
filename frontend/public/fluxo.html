@@ -30,23 +30,23 @@ output{flex:1;min-width:200px}
 <main>
 <nav><a href="/">← AI Usage Tracker</a><a href="/swagger.html">Testar no Swagger ↗</a></nav>
 <h1>Do evento ao resumo mensal</h1>
-<p>Como o consumo de uma pessoa chega ao painel e por que um reenvio não aumenta o custo.</p>
+<p>Exemplo de dev-123 em dezembro de 2026.</p>
 <h2>01 &nbsp; Gravação</h2>
 <section>
 <article><small>CLIENTE</small><strong>Seed ou Swagger</strong><code>POST /events</code><p>Envia um identificador único, pessoa, ferramenta, quantidade, custo e horário.</p></article>
 <i aria-hidden="true">→</i>
-<article><small>API GO · 8080</small><strong>Validação</strong><p>Confere os seis campos e converte o horário para UTC. Se houver erros, devolve todos juntos com HTTP 400.</p></article>
+<article><small>API GO · 8080</small><strong>Validação</strong><code>RegisterEvent → ParseEvent</code><p>Confere os seis campos e converte o horário para UTC. Devolve todos os erros com HTTP 400.</p></article>
 <i aria-hidden="true">→</i>
-<article><small>DYNAMODB · 4566</small><strong>Transação</strong><p>Grava o evento e o marcador de unicidade juntos. Se o identificador já existe, cancela as duas escritas.</p></article>
+<article><small>DYNAMODB · 4566</small><strong>Transação</strong><code>Save → TransactWriteItems</code><p>Grava evento e marcador juntos. Se o identificador já existe, cancela as duas escritas.</p></article>
 </section>
 <aside><b>201</b> · Evento criado &nbsp; / &nbsp; <b>409</b> · Identificador repetido, totais preservados.</aside>
 <h2>02 &nbsp; Consulta</h2>
 <section>
-<article><small>ANGULAR · 4200</small><strong>Busca por pessoa</strong><p>O nginx encaminha duas chamadas em paralelo para a API. A tela aguarda ambas.</p></article>
+<article><small>ANGULAR · 4200</small><strong>Busca por pessoa</strong><code>getUsage → forkJoin</code><p>Envia duas consultas em paralelo pelo nginx e aguarda ambas.</p></article>
 <i aria-hidden="true">→</i>
 <article><small>API GO</small><strong>Duas consultas</strong><code>/summary?month=2026-12</code><p>Soma custo e eventos por ferramenta.</p><code>/events?limit=20</code><p>Lista os últimos eventos de todos os meses.</p></article>
 <i aria-hidden="true">→</i>
-<article><small>DYNAMODB</small><strong>Partição da pessoa</strong><code>DEV#dev-123</code><p>O resumo usa o prefixo da data na chave de ordenação. O histórico lê essa chave em ordem decrescente.</p></article>
+<article><small>DYNAMODB</small><strong>Partição da pessoa</strong><code>DEV#dev-123</code><p>VisitMonth busca as páginas de dezembro pelo prefixo 2026-12-. ListRecent lê a partir da data mais recente.</p></article>
 </section>
 <aside>Com os dados de exemplo, dezembro de 2026 tem <b>4 eventos</b> de dev-123. Devin custa US$ 37,13, Copilot US$ 3,40 e Bedrock US$ 12,23. O histórico inclui mais três eventos de outubro e novembro.</aside>
 <footer><button id="check">Consultar dev-123 agora</button><output aria-live="polite">Total esperado após o seed · US$ 52,76</output></footer>
