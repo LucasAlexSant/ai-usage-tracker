@@ -34,6 +34,21 @@
     <p class="message error" role="alert">{{ view.message }}</p>
   } @else if (view.status === 'loaded') {
     <app-tool-breakdown [byTool]="view.usage.summary.by_tool" />
-    <app-event-list [events]="view.usage.events" />
+    @let history = view.usage.history;
+    <app-event-list [events]="history.items" />
+    <div class="pagination">
+      <span role="status">
+        {{ history.items.length }} {{ history.items.length === 1 ? 'evento exibido' : 'eventos exibidos' }}
+        @if (!history.next_token) { · Fim do histórico }
+      </span>
+      @if (history.next_token) {
+        <button type="button" (click)="more.next()" [disabled]="view.page === 'loading'">
+          {{ view.page === 'loading' ? 'Carregando…' : 'Carregar mais' }}
+        </button>
+      }
+    </div>
+    @if (view.page === 'error') {
+      <p class="message error" role="alert">Falha ao carregar mais eventos. Tente novamente.</p>
+    }
   }
 </main>

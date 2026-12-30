@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, map, Observable, of, startWith, Subject, switchMap } from 'rxjs';
+import { catchError, EMPTY, exhaustMap, map, Observable, of, startWith, Subject, switchMap } from 'rxjs';
 
 import { EventList } from './event-list/event-list';
 import { SearchForm } from './search-form/search-form';
@@ -14,7 +14,7 @@ import { UsageService } from './usage.service';
 type ViewState =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'loaded'; usage: Usage }
+  | { status: 'loaded'; usage: Usage; page: 'ready' | 'loading' | 'error' }
   | { status: 'not-found'; developerId: string }
   | { status: 'error'; message: string };
 
@@ -27,6 +27,7 @@ type ViewState =
 export class App {
   private readonly usageService = inject(UsageService);
   private readonly queries = new Subject<UsageQuery>();
+  protected readonly more = new Subject<void>();
 
   // switchMap cancela a consulta anterior: uma resposta atrasada nunca
   // substitui o resultado da busca mais nova.
@@ -40,9 +41,33 @@ export class App {
 
   private load(query: UsageQuery): Observable<ViewState> {
     return this.usageService.getUsage(query).pipe(
-      map((usage): ViewState => ({ status: 'loaded', usage })),
+      switchMap((usage) => this.history(usage)),
       catchError(({ status }: HttpErrorResponse) => of(toErrorState(status, query.developerId))),
       startWith<ViewState>({ status: 'loading' }),
+    );
+  }
+
+  // A assinatura e o histórico acumulado pertencem somente à busca atual.
+  private history(usage: Usage): Observable<ViewState> {
+    const loaded = (page: 'ready' | 'loading' | 'error'): ViewState => ({
+      status: 'loaded',
+      usage,
+      page,
+    });
+    return this.more.pipe(
+      exhaustMap(() => {
+        const { summary, history } = usage;
+        if (!history.next_token) return EMPTY;
+        return this.usageService.getEvents(summary.developer_id, history.next_token).pipe(
+          map((next) => {
+            usage = { summary, history: { ...next, items: [...history.items, ...next.items] } };
+            return loaded('ready');
+          }),
+          catchError(() => of(loaded('error'))),
+          startWith(loaded('loading')),
+        );
+      }),
+      startWith(loaded('ready')),
     );
   }
 }

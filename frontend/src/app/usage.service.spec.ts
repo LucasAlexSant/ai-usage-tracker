@@ -26,18 +26,19 @@ describe('UsageService', () => {
 
     service.getUsage({ developerId: 'dev-123', month: '2026-12' }).subscribe((u) => (result = u));
     const monthly = http.expectOne('/developers/dev-123/summary?month=2026-12');
-    const recent = http.expectOne('/developers/dev-123/events?limit=20');
-    recent.flush({ items: events });
+    const recent = http.expectOne('/developers/dev-123/events?limit=5');
+    const history = { items: events, next_token: 'pagina2' };
+    recent.flush(history);
     expect(result).toBeUndefined();
     monthly.flush(summary);
 
-    expect(result).toEqual({ summary, events });
+    expect(result).toEqual({ summary, history });
   });
 
   it('codifica o developer_id na URL', () => {
     service.getUsage({ developerId: 'time/ana?', month: '2026-12' }).subscribe();
 
     http.expectOne('/developers/time%2Fana%3F/summary?month=2026-12').flush({});
-    http.expectOne('/developers/time%2Fana%3F/events?limit=20').flush({ items: [] });
+    http.expectOne('/developers/time%2Fana%3F/events?limit=5').flush({ items: [] });
   });
 });

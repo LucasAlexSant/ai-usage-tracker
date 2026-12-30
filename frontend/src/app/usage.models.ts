@@ -36,7 +36,12 @@ export interface UsageQuery {
   month: string;
 }
 
+export interface EventPage {
+  items: UsageEvent[];
+  next_token?: string;
+}
+
 export interface Usage {
   summary: Summary;
-  events: UsageEvent[];
+  history: EventPage;
 }
