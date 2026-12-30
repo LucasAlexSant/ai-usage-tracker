@@ -41,18 +41,17 @@ export class App {
   private load(query: UsageQuery): Observable<ViewState> {
     return this.usageService.getUsage(query).pipe(
       map((usage): ViewState => ({ status: 'loaded', usage })),
-      catchError((error: HttpErrorResponse) => of(toErrorState(error, query.developerId))),
+      catchError(({ status }: HttpErrorResponse) => of(toErrorState(status, query.developerId))),
       startWith<ViewState>({ status: 'loading' }),
     );
   }
 }
 
-function toErrorState(error: HttpErrorResponse, developerId: string): ViewState {
-  if (error.status === 404) {
-    return { status: 'not-found', developerId };
-  }
-  if (error.status === 400) {
-    return { status: 'error', message: 'Confira o identificador e o mês informados.' };
-  }
-  return { status: 'error', message: 'Não foi possível consultar o consumo. Tente novamente.' };
+function toErrorState(status: number, developerId: string): ViewState {
+  if (status === 404) return { status: 'not-found', developerId };
+  const message =
+    status === 400
+      ? 'Confira o identificador e o mês informados.'
+      : 'Não foi possível consultar o consumo. Tente novamente.';
+  return { status: 'error', message };
 }

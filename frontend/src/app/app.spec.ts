@@ -91,13 +91,20 @@ describe('App', () => {
     expect(text()).toContain('Nenhum consumo registrado para “ninguem”');
   });
 
-  it('mostra erro quando a API falha', async () => {
+  it('distingue uma consulta inválida de uma falha do servidor', async () => {
+    await search('dev-123');
+    pending('dev-123', 'summary');
+    pending('dev-123', 'events').flush(null, { status: 400, statusText: 'Bad Request' });
+    await fixture.whenStable();
+    expect(text()).toContain('Confira o identificador e o mês informados.');
+
     await search('dev-123');
     pending('dev-123', 'events');
     pending('dev-123', 'summary').flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('[role=alert]')).not.toBeNull();
+    expect(text()).toContain('Não foi possível consultar o consumo.');
   });
 
   it('mantém o histórico visível quando o mês não tem consumo', async () => {
