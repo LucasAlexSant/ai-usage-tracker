@@ -45,12 +45,16 @@ paths:
   /developers/{developer_id}/events:
     get:
       summary: Listar eventos do mais recente ao mais antigo
-      description: Inclui todos os meses.
+      description: Inclui todos os meses. Envie o next_token recebido na página anterior para continuar após o último evento. Sem token na resposta, o histórico terminou.
       parameters:
         - $ref: '#/components/parameters/Developer'
         - name: limit
           in: query
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: next_token
+          in: query
+          description: Cursor da mesma pessoa. Omita na primeira consulta.
+          schema: { type: string, maxLength: 2048 }
       responses:
         '200':
           description: Histórico recente
@@ -63,6 +67,9 @@ paths:
                   items:
                     type: array
                     items: { $ref: '#/components/schemas/RecentEvent' }
+                  next_token:
+                    type: string
+                    description: Presente apenas quando há mais eventos.
         '400': { $ref: '#/components/responses/Invalid' }
         '404': { $ref: '#/components/responses/Missing' }
         '500': { $ref: '#/components/responses/Internal' }

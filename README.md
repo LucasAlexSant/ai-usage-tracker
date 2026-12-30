@@ -12,7 +12,7 @@ docker compose up
 
 Quando os serviços estiverem prontos, execute `bash scripts/seed.sh` em outro terminal com Bash e curl (Git Bash no Windows).
 
-Abra o [painel](http://localhost:4200) e consulte **dev-123** em **2026-12**. O seed gera 4 eventos no mês, US$ 52,76 de custo e 7 eventos no histórico. Também há dados de `dev-456` e `dev-789`.
+Abra o [painel](http://localhost:4200) e consulte **dev-123** em **2026-12**. O resumo mostra 4 eventos e US$ 52,76. O histórico começa com 5 eventos. Clique em **Carregar mais** para ver os 2 restantes, de outros meses. Também há dados de `dev-456` e `dev-789`.
 
 [Fluxo dos dados](http://localhost:4200/fluxo.html) · [Swagger UI](http://localhost:4200/swagger.html) · [Saúde da API](http://localhost:8080/health)
 
@@ -46,7 +46,8 @@ A integração exige LocalStack e o teste de ambiente exige os três serviços e
 | Hipótese | Como verificar | Resultado esperado |
 |---|---|---|
 | Reenviar o mesmo evento preserva os totais | Execute o seed duas vezes | O segundo envio dos 18 eventos retorna 409. O resumo de `dev-123` em dezembro continua com 4 eventos e US$ 52,76. |
-| O mês filtra apenas o resumo | Consulte `dev-123` em outubro e dezembro de 2026 | O resumo passa de 1 para 4 eventos. O histórico mantém os 7 eventos em ordem decrescente. |
+| O mês filtra apenas o resumo | Consulte `dev-123` em outubro e dezembro de 2026 | O resumo passa de 1 para 4 eventos. Em cada busca, o histórico recomeça pelos mesmos 5 eventos mais recentes. |
+| A paginação preserva a ordem | Clique em **Carregar mais** | As 7 linhas ficam em ordem decrescente, sem repetições. O botão desaparece e o resumo permanece igual. |
 | A API informa todos os problemas de um evento | Envie o exemplo inválido do Swagger | A resposta 400 aponta cinco campos inválidos. |
 | O horário do servidor é o limite para aceitar um evento | Execute os testes de validação em Go com relógio fixo | O instante atual é aceito. Um nanossegundo depois já é futuro. |
 | O resumo lê todas as páginas do DynamoDB | Execute `TestMonthReadsAllPages` com LocalStack | Os eventos após a primeira página também entram na consulta mensal. |
@@ -60,7 +61,7 @@ O [Swagger UI](http://localhost:4200/swagger.html) inclui exemplos válidos e in
 | Rota | Respostas |
 |---|---|
 | `POST /events` | 201 criado, 400 inválido ou 409 duplicado |
-| `GET /developers/{id}/events?limit=20` | 200, 400 ou 404 |
+| `GET /developers/{id}/events?limit=20&next_token=…` | 200, 400 ou 404 |
 | `GET /developers/{id}/summary?month=2026-12` | 200, 400 ou 404 |
 | `GET /health` | 200 disponível ou 503 indisponível |
 
@@ -107,7 +108,7 @@ Uma tabela, com chave de partição `pk` e chave de ordenação `sk`:
 As três operações usam a chave, sem `Scan` e sem índice secundário:
 
 1. **Gravar.** Evento e marcador entram na mesma transação, e o marcador só é aceito se ainda não existir. Isso impede contar o mesmo `event_id` duas vezes, mesmo que ele volte com outra data ou outra pessoa.
-2. **Listar os mais recentes.** Todos os eventos da pessoa ficam na mesma partição, ordenados por data. A consulta lê de trás para frente com `Limit`.
+2. **Paginar o histórico.** A consulta decrescente pede `limit + 1` itens. Se houver um item extra, a API devolve `next_token` com a pessoa, a data e o UUID do último evento exibido. A próxima consulta usa essa chave em `ExclusiveStartKey`, preservando o desempate por UUID.
 3. **Obter o mês.** Como `sk` começa pela data em UTC, basta `begins_with(sk, "2026-12-")`.
 
 A data na chave tem sempre o mesmo número de casas, para que a ordem alfabética seja igual à cronológica. O `event_id` no final evita que dois eventos no mesmo instante se sobrescrevam.
@@ -117,7 +118,8 @@ O custo dessa escolha é gravar dois itens por evento, em transação, o que con
 ## Decisões
 
 - **Proxy** — O nginx encaminha `/developers/`, `/events` e `/health` para a API na mesma origem. Em desenvolvimento, `npm start` usa [proxy.conf.json](frontend/proxy.conf.json).
-- **Período** — As datas usam UTC. O painel busca em paralelo o resumo do mês e os 20 eventos mais recentes de todo o histórico.
+- **Período** — As datas usam UTC. O painel busca em paralelo o resumo do mês e a primeira página do histórico. As páginas seguintes consultam somente o histórico.
+- **Cursor** — A API aceita de 1 a 100 itens por página (padrão 20). O painel pede 5 por vez. Passe o `next_token` recebido sem alterações na mesma rota e pessoa. A última página omite o campo. Um cursor inválido ou de outra pessoa retorna 400.
 - **Mês vazio** — A API retorna 200 com totais zerados e `last_activity` nulo. Se a pessoa nunca registrou um evento, retorna 404.
 - **Ambiente local** — O Compose expõe as portas apenas em `127.0.0.1`. A versão 4.14.0 do LocalStack permite executar o case sem conta AWS.
 
@@ -135,7 +137,6 @@ O `docker-compose.yml` já define todas.
 ## Limitações e próximos passos
 
 - **Autenticação.** Qualquer pessoa pode consultar ou registrar consumo. Eu validaria um token e usaria a identidade dele para autorizar a consulta.
-- **Paginação.** A tela mostra os 20 eventos mais recentes. Eu devolveria a última chave lida como `next_token` e incluiria um botão "carregar mais".
 - **Volume alto.** O resumo relê todos os eventos do mês. Com milhares por pessoa, eu manteria um item de totais por mês, atualizado na mesma transação do evento.
 - **Dinheiro em `float64`.** Para faturamento, eu guardaria valores inteiros em uma fração fixa de dólar.
 

@@ -44,7 +44,7 @@ output{flex:1;min-width:200px}
 <section>
 <article><small>ANGULAR · 4200</small><strong>Busca por pessoa</strong><code>getUsage → forkJoin</code><p>Envia duas consultas em paralelo pelo nginx e aguarda ambas.</p></article>
 <i aria-hidden="true">→</i>
-<article><small>API GO</small><strong>Duas consultas</strong><code>/summary?month=2026-12</code><p>Soma custo e eventos por ferramenta.</p><code>/events?limit=20</code><p>Lista os últimos eventos de todos os meses.</p></article>
+<article><small>API GO</small><strong>Duas consultas</strong><code>/summary?month=2026-12</code><p>Soma o mês inteiro.</p><code>/events?limit=5</code><p>O painel usa next_token para carregar mais eventos sem refazer o resumo.</p></article>
 <i aria-hidden="true">→</i>
 <article><small>DYNAMODB</small><strong>Partição da pessoa</strong><code>DEV#dev-123</code><p>VisitMonth busca as páginas de dezembro pelo prefixo 2026-12-. ListRecent lê a partir da data mais recente.</p></article>
 </section>
