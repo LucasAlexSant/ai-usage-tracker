@@ -74,20 +74,24 @@ curl "http://localhost:8080/developers/dev-demo/summary?month=2026-12"
 
 O [contrato OpenAPI](frontend/public/openapi.yaml) descreve os campos, limites e erros. Para investigar um erro interno (500), procure o valor de `X-Request-ID` nos logs de `docker compose logs api`.
 
-## Organização
+## Arquitetura
 
-```
-api/
-  cmd/api/              configuração, início e encerramento do servidor
-  internal/handler/     HTTP: rotas, leitura da requisição, status e logs
-  internal/service/     regras: validação e cálculo do resumo
-  internal/repository/  acesso ao DynamoDB
-frontend/src/app/       tela, service e componentes de exibição
-infra/localstack/       criação da tabela
-scripts/seed.sh         dados de exemplo
+O [main.go](api/cmd/api/main.go) injeta o repositório e o relógio no serviço. A interface `Repository` pertence ao serviço, o que permite trocar o banco por uma implementação em memória nos testes HTTP.
+
+```mermaid
+flowchart LR
+  UI[Angular ou Swagger] --> N[nginx]
+  N --> H[Handler HTTP]
+  H --> S[Service]
+  S -->|Save| W[Transação]
+  S -->|ListRecent ou VisitMonth| Q[Consulta]
+  W --> D[(DynamoDB)]
+  Q --> D
 ```
 
-O `service` não conhece HTTP nem DynamoDB. Ele declara a interface `Repository`, e por isso os testes da API rodam com um repositório em memória.
+- [Handler](api/internal/handler/handler.go) lê o JSON, chama o serviço e traduz erros em respostas HTTP.
+- [Serviço](api/internal/service/service.go) valida eventos e calcula o [resumo](api/internal/service/summary.go). Cada página atualiza os totais, arredondados uma única vez no final. Se uma página falhar, a API descarta o resultado parcial.
+- [Repositório](api/internal/repository/dynamodb.go) encapsula o SDK da AWS. O resumo lê todos os eventos do mês, mas só mantém uma página de eventos por vez.
 
 ## Modelagem do DynamoDB
 
@@ -110,17 +114,10 @@ O custo dessa escolha é gravar dois itens por evento, em transação, o que con
 
 ## Decisões
 
-- **Tela e API na mesma origem.** O nginx encaminha `/developers/`, `/events` e `/health` para a API. O painel e o Swagger usam esse proxy. No desenvolvimento com `npm start`, o `proxy.conf.json` faz o mesmo papel.
-- **Resumo calculado na leitura.** A API soma os eventos do mês a cada consulta. É simples e sempre reflete o que foi gravado.
-- **Mês em UTC.** Um evento das 22h de 30/11 em Brasília conta em dezembro. A tela mostra as datas em UTC para combinar com o resumo.
-- **Pessoa sem dados.** Quem nunca registrou eventos recebe 404. Quem tem histórico, mas não consumiu no mês, recebe 200 com o resumo zerado e `last_activity` nulo.
-- **Ferramentas sem uso.** As três sempre aparecem em `by_tool`, com zero quando não há consumo.
-- **`limit` fora de 1 a 100.** Responde 400, em vez de ajustar o valor sem avisar.
-- **Data no futuro.** A API aceita o instante atual e rejeita qualquer instante posterior ao horário do servidor.
-- **Limites extras.** `developer_id` aceita até 128 bytes, e `quantity` e `cost_usd` vão até 10¹⁵, para um valor absurdo virar 400 e não uma falha do banco.
-- **Valores decimais.** Os totais são arredondados em 6 casas. Isso remove o ruído da soma em `float64` e mantém custos menores que um centavo.
-- **Logs em JSON.** Cada requisição tem um `request_id`, também devolvido no cabeçalho `X-Request-ID`. O detalhe de um erro interno fica só no log.
-- **Versão do LocalStack.** Está fixa na 4.14.0 porque as versões a partir da 2026.03 exigem conta e token. Ela não recebe mais correções, então serve só para uso local.
+- **Proxy** — O nginx encaminha `/developers/`, `/events` e `/health` para a API na mesma origem. Em desenvolvimento, `npm start` usa [proxy.conf.json](frontend/proxy.conf.json).
+- **Período** — As datas usam UTC. O painel busca em paralelo o resumo do mês e os 20 eventos mais recentes de todo o histórico.
+- **Mês vazio** — A API retorna 200 com totais zerados e `last_activity` nulo. Se a pessoa nunca registrou um evento, retorna 404.
+- **Ambiente local** — O Compose expõe as portas apenas em `127.0.0.1`. A versão 4.14.0 do LocalStack permite executar o case sem conta AWS.
 
 ### Configuração da API
 
