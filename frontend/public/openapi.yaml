@@ -21,8 +21,10 @@ paths:
             schema: { $ref: '#/components/schemas/Event' }
             examples:
               valido:
+                summary: Criar evento para dev-demo
                 value: { event_id: 8f14e45f-ceea-4c6a-a1b2-3d4e5f6a7b8c, developer_id: dev-demo, tool: devin, quantity: 2, cost_usd: 4.50, timestamp: '2026-12-15T10:30:00Z' }
               invalido:
+                summary: Ver cinco erros de validação
                 value: { event_id: abc, developer_id: dev-demo, tool: outro, quantity: 0, cost_usd: -1, timestamp: 'ontem' }
       responses:
         '201':
@@ -36,6 +38,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Errors' }
+              example:
+                errors:
+                  - { field: event_id, message: já foi registrado }
         '500': { $ref: '#/components/responses/Internal' }
   /developers/{developer_id}/events:
     get:
@@ -76,6 +81,16 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Summary' }
+              example:
+                developer_id: dev-123
+                month: '2026-12'
+                total_cost_usd: 52.76
+                total_events: 4
+                last_activity: '2026-12-18T16:45:00Z'
+                by_tool:
+                  devin: { quantity: 16.5, cost_usd: 37.13, events: 2 }
+                  copilot: { quantity: 85, cost_usd: 3.40, events: 1 }
+                  bedrock: { quantity: 32000, cost_usd: 12.23, events: 1 }
         '400': { $ref: '#/components/responses/Invalid' }
         '404': { $ref: '#/components/responses/Missing' }
         '500': { $ref: '#/components/responses/Internal' }
@@ -117,6 +132,9 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Errors' }
+          example:
+            errors:
+              - { field: developer_id, message: nenhum evento encontrado }
     Internal:
       description: Erro interno
       content:
