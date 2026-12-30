@@ -22,3 +22,23 @@ assert.match(await request('/', [200]), /<app-root/);
 assert.match(await request('/swagger.html', [200]), /SwaggerUIBundle/);
 assert.match(await request('/openapi.yaml', [200]), /^openapi:/);
 assert.deepEqual(await request('/health', [200]), { status: 'ok' });
+
+// Os mesmos IDs permitem repetir o teste sem alterar o consumo das pessoas do seed.
+const event = {
+  event_id: '7c6f005b-cf39-4c7a-b2fa-268141ced100',
+  developer_id: 'dev-smoke',
+  tool: 'devin',
+  quantity: 2,
+  cost_usd: 4.5,
+  timestamp: '2025-02-01T00:00:00Z',
+};
+const invalid = await request('/events', [400], { ...event, tool: 'outro', quantity: 0 });
+assert.deepEqual(invalid.errors.map(error => error.field).sort(), ['quantity', 'tool']);
+
+await request('/events', [201, 409], event);
+await request('/events', [409], event);
+const base = '/developers/' + event.developer_id;
+const summary = await request(base + '/summary?month=2025-02', [200]);
+assert.equal(summary.total_events, 1);
+assert.equal(summary.total_cost_usd, event.cost_usd);
+assert.equal(summary.by_tool.devin.quantity, event.quantity);
