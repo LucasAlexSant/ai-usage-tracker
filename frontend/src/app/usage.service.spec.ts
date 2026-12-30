@@ -25,8 +25,11 @@ describe('UsageService', () => {
     let result: Usage | undefined;
 
     service.getUsage({ developerId: 'dev-123', month: '2026-12' }).subscribe((u) => (result = u));
-    http.expectOne('/developers/dev-123/summary?month=2026-12').flush(summary);
-    http.expectOne('/developers/dev-123/events?limit=20').flush({ items: events });
+    const monthly = http.expectOne('/developers/dev-123/summary?month=2026-12');
+    const recent = http.expectOne('/developers/dev-123/events?limit=20');
+    recent.flush({ items: events });
+    expect(result).toBeUndefined();
+    monthly.flush(summary);
 
     expect(result).toEqual({ summary, events });
   });
@@ -34,7 +37,7 @@ describe('UsageService', () => {
   it('codifica o developer_id na URL', () => {
     service.getUsage({ developerId: 'time/ana?', month: '2026-12' }).subscribe();
 
-    http.expectOne('/developers/time%2Fana%3F/summary?month=2026-12');
-    http.expectOne('/developers/time%2Fana%3F/events?limit=20');
+    http.expectOne('/developers/time%2Fana%3F/summary?month=2026-12').flush({});
+    http.expectOne('/developers/time%2Fana%3F/events?limit=20').flush({ items: [] });
   });
 });
