@@ -30,7 +30,7 @@ build-api-test:
 	docker build --target build -t ai-usage-tracker-test-api api
 
 test-api: build-api-test
-	docker run --rm ai-usage-tracker-test-api go test ./...
+	docker run --rm ai-usage-tracker-test-api sh -ec 'go vet ./... && go test ./...'
 
 test-frontend:
 	docker build --target build -t ai-usage-tracker-test-frontend frontend
