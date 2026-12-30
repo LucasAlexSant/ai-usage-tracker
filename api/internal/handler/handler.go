@@ -57,10 +57,12 @@ type errorResponse struct {
 func (h *Handler) createEvent(w http.ResponseWriter, r *http.Request) {
 	input, err := decodeEvent(http.MaxBytesReader(w, r.Body, maxBodyBytes))
 	if err != nil {
-		h.logger.InfoContext(r.Context(), "corpo inválido", "request_id", requestID(r.Context()), "error", err)
-		h.writeError(w, r, &service.ValidationError{Fields: []service.FieldError{
-			{Field: "body", Message: "deve ser um objeto JSON válido"},
-		}})
+		message := "deve ser um objeto JSON válido"
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			message = "deve ter no máximo 1 MiB"
+		}
+		h.writeError(w, r, &service.ValidationError{Fields: []service.FieldError{{Field: "body", Message: message}}})
 		return
 	}
 
@@ -81,8 +83,10 @@ func decodeEvent(body io.Reader) (service.EventInput, error) {
 		return input, err
 	}
 	// Depois do objeto só pode vir o fim do corpo.
-	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+	if _, err := decoder.Token(); err == nil {
 		return input, errors.New("conteúdo extra depois do objeto JSON")
+	} else if !errors.Is(err, io.EOF) {
+		return input, err
 	}
 	return input, nil
 }

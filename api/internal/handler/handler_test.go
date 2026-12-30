@@ -136,6 +136,18 @@ func TestCreateEventDuplicate(t *testing.T) {
 	}
 }
 
+func TestBodySizeLimit(t *testing.T) {
+	body := eventBody(idA, "2026-12-10T10:00:00Z")
+	body += strings.Repeat(" ", maxBodyBytes-len(body))
+	api := newAPI(&fakeRepository{})
+	var got errorResponse
+	decode(t, send(api, "POST", "/events", body+" "), http.StatusBadRequest, &got)
+	if len(got.Errors) != 1 || got.Errors[0].Field != "body" || !strings.Contains(got.Errors[0].Message, "1 MiB") {
+		t.Errorf("erro de tamanho = %+v", got.Errors)
+	}
+	decode(t, send(api, "POST", "/events", body), http.StatusCreated, &eventResponse{})
+}
+
 func TestStatusCodes(t *testing.T) {
 	saved := service.Event{EventID: idA, DeveloperID: "dev-123", Tool: "devin", Quantity: 1, Timestamp: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)}
 	tests := []struct {
