@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -76,16 +77,21 @@ func TestParseEventFieldRules(t *testing.T) {
 		{"UUID sem hifens", "event_id", `"8f14e45fceea4c6aa1b23d4e5f6a7b8c"`, true},
 		{"developer só com espaços", "developer_id", `"   "`, true},
 		{"developer numérico", "developer_id", `123`, true},
+		{"identificador com 128 bytes", "developer_id", `"` + strings.Repeat("é", 64) + `"`, false},
+		{"identificador com 129 bytes", "developer_id", `"` + strings.Repeat("é", 64) + `a"`, true},
 		{"ferramenta desconhecida", "tool", `"chatgpt"`, true},
 		{"ferramenta em maiúsculas", "tool", `"DEVIN"`, true},
 		{"quantidade ausente", "quantity", "", true},
 		{"quantidade zero", "quantity", `0`, true},
 		{"quantidade negativa", "quantity", `-1`, true},
 		{"quantidade em texto", "quantity", `"10"`, true},
+		{"quantidade no limite", "quantity", `1e15`, false},
 		{"quantidade absurda", "quantity", `1e200`, true},
 		{"custo ausente", "cost_usd", "", true},
 		{"custo negativo", "cost_usd", `-0.01`, true},
 		{"custo zero é aceito", "cost_usd", `0`, false},
+		{"custo no limite", "cost_usd", `1e15`, false},
+		{"custo acima do limite", "cost_usd", `1000000000000001`, true},
 		{"data ausente", "timestamp", "", true},
 		{"data sem fuso", "timestamp", `"2026-12-15T10:30:00"`, true},
 		{"dia inexistente", "timestamp", `"2026-02-30T10:30:00Z"`, true},
