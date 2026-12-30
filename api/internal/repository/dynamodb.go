@@ -103,18 +103,24 @@ func isConditionFailure(err error) bool {
 	return false
 }
 
-// ListRecent faz uma única Query: 100 eventos ficam muito abaixo do limite de
-// 1 MB por página do DynamoDB.
-func (r *DynamoDB) ListRecent(ctx context.Context, developerID string, limit int) ([]service.Event, error) {
-	output, err := r.client.Query(ctx, &dynamodb.QueryInput{
+func (r *DynamoDB) ListRecent(ctx context.Context, developerID string, limit int, after *service.Cursor) ([]service.Event, error) {
+	pk := stringValue(developerPrefix + developerID)
+	query := &dynamodb.QueryInput{
 		TableName:              &r.table,
 		KeyConditionExpression: aws.String("pk = :pk"),
 		ExpressionAttributeValues: map[string]types.AttributeValue{
-			":pk": stringValue(developerPrefix + developerID),
+			":pk": pk,
 		},
 		ScanIndexForward: aws.Bool(false),
 		Limit:            aws.Int32(int32(limit)),
-	})
+	}
+	if after != nil {
+		query.ExclusiveStartKey = map[string]types.AttributeValue{
+			"pk": pk,
+			"sk": stringValue(after.Timestamp.UTC().Format(sortKeyLayout) + "#" + after.EventID),
+		}
+	}
+	output, err := r.client.Query(ctx, query)
 	if err != nil {
 		return nil, err
 	}

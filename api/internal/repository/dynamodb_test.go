@@ -79,7 +79,7 @@ func TestOrderAndMonthBoundary(t *testing.T) {
 		}
 	}
 
-	recent, err := repo.ListRecent(t.Context(), "dev-1", 4)
+	recent, err := repo.ListRecent(t.Context(), "dev-1", 4, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,12 +112,42 @@ func TestDuplicateEventIsNotStoredTwice(t *testing.T) {
 	if err := repo.Save(t.Context(), event("repetido", first.AddDate(0, 0, 1))); !errors.Is(err, service.ErrDuplicateEvent) {
 		t.Errorf("erro = %v, esperado ErrDuplicateEvent", err)
 	}
-	events, err := repo.ListRecent(t.Context(), "dev-1", 10)
+	events, err := repo.ListRecent(t.Context(), "dev-1", 10, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(events) != 1 {
 		t.Errorf("%d eventos gravados, esperado 1", len(events))
+	}
+}
+
+func TestHistoryResumesAfterLastDisplayedEvent(t *testing.T) {
+	repo := newTestRepository(t)
+	ctx := t.Context()
+	now := time.Date(2026, 12, 10, 0, 0, 0, 7, time.UTC)
+	svc := service.New(repo, time.Now)
+	save := func(i int, timestamp time.Time) {
+		id := fmt.Sprintf("00000000-0000-4000-8000-%012d", i)
+		if err := repo.Save(ctx, event(id, timestamp)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range 4 {
+		save(i, now)
+	}
+	first, err := svc.RecentEvents(ctx, "dev-1", 2, "")
+	if err != nil || len(first.Items) != 2 || first.NextToken == "" {
+		t.Fatalf("primeira página = %+v, erro = %v", first, err)
+	}
+	save(4, now.Add(time.Second))
+	last, err := svc.RecentEvents(ctx, "dev-1", 2, first.NextToken)
+	if err != nil || len(last.Items) != 2 || last.NextToken != "" {
+		t.Fatalf("última página = %+v, erro = %v", last, err)
+	}
+	for i, e := range append(first.Items, last.Items...) {
+		if e.EventID != fmt.Sprintf("00000000-0000-4000-8000-%012d", 3-i) {
+			t.Fatalf("evento inesperado na posição %d: %s", i, e.EventID)
+		}
 	}
 }
 
@@ -138,7 +168,7 @@ func TestConcurrentRetriesKeepOneEvent(t *testing.T) {
 	if (first == nil) == (second == nil) {
 		t.Fatalf("esperada uma única gravação bem-sucedida, erros: %v e %v", first, second)
 	}
-	events, err := repo.ListRecent(t.Context(), "dev-1", 2)
+	events, err := repo.ListRecent(t.Context(), "dev-1", 2, nil)
 	if err != nil || len(events) != 1 {
 		t.Fatalf("histórico após reenvios concorrentes = %+v, erro: %v", events, err)
 	}

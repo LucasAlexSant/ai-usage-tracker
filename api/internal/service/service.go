@@ -13,7 +13,7 @@ type Repository interface {
 	// Save grava o evento ou devolve ErrDuplicateEvent se o event_id já existir.
 	Save(ctx context.Context, event Event) error
 	// ListRecent devolve até limit eventos, do mais recente para o mais antigo.
-	ListRecent(ctx context.Context, developerID string, limit int) ([]Event, error)
+	ListRecent(ctx context.Context, developerID string, limit int, after *Cursor) ([]Event, error)
 	// VisitMonth entrega uma página por vez, em sequência, para o mês em UTC.
 	VisitMonth(ctx context.Context, developerID, month string, visit func([]Event)) error
 	Ping(ctx context.Context) error
@@ -40,24 +40,32 @@ func (s *Service) RegisterEvent(ctx context.Context, in EventInput) (Event, erro
 	return event, nil
 }
 
-func (s *Service) RecentEvents(ctx context.Context, developerID string, limit int) ([]Event, error) {
+func (s *Service) RecentEvents(ctx context.Context, developerID string, limit int, token string) (EventPage, error) {
 	errs := &ValidationError{}
 	developerID = checkDeveloperID(developerID, errs)
 	if limit < 1 || limit > MaxLimit {
 		errs.add("limit", fmt.Sprintf("deve ser um número inteiro entre 1 e %d", MaxLimit))
 	}
+	after := decodeCursor(token, developerID, errs)
 	if err := errs.orNil(); err != nil {
-		return nil, err
+		return EventPage{}, err
 	}
 
-	events, err := s.repo.ListRecent(ctx, developerID, limit)
+	// Um item extra evita oferecer outra página quando a última está cheia.
+	events, err := s.repo.ListRecent(ctx, developerID, limit+1, after)
 	if err != nil {
-		return nil, fmt.Errorf("listar eventos: %w", err)
+		return EventPage{}, fmt.Errorf("listar eventos: %w", err)
 	}
-	if len(events) == 0 {
-		return nil, ErrDeveloperNotFound
+	if len(events) == 0 && after == nil {
+		return EventPage{}, ErrDeveloperNotFound
 	}
-	return events, nil
+	page := EventPage{Items: events}
+	if len(events) > limit {
+		page.Items = events[:limit]
+		last := events[limit-1]
+		page.NextToken, err = (Cursor{developerID, last.Timestamp, last.EventID}).encode()
+	}
+	return page, err
 }
 
 // MonthlySummary usa o mês corrente em UTC quando month é vazio. Quem tem
@@ -80,7 +88,7 @@ func (s *Service) MonthlySummary(ctx context.Context, developerID, month string)
 		return Summary{}, fmt.Errorf("listar eventos do mês: %w", err)
 	}
 	if summary.TotalEvents == 0 {
-		history, err := s.repo.ListRecent(ctx, developerID, 1)
+		history, err := s.repo.ListRecent(ctx, developerID, 1, nil)
 		if err != nil {
 			return Summary{}, fmt.Errorf("verificar histórico: %w", err)
 		}

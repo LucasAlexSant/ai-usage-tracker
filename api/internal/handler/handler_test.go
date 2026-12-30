@@ -36,9 +36,19 @@ func (f *fakeRepository) Save(_ context.Context, event service.Event) error {
 	return nil
 }
 
-func (f *fakeRepository) ListRecent(_ context.Context, developerID string, limit int) ([]service.Event, error) {
+func (f *fakeRepository) ListRecent(_ context.Context, developerID string, limit int, after *service.Cursor) ([]service.Event, error) {
 	events := f.filter(developerID, "")
-	slices.SortFunc(events, func(a, b service.Event) int { return b.Timestamp.Compare(a.Timestamp) })
+	slices.SortFunc(events, func(a, b service.Event) int {
+		if a.Timestamp.Equal(b.Timestamp) {
+			return strings.Compare(b.EventID, a.EventID)
+		}
+		return b.Timestamp.Compare(a.Timestamp)
+	})
+	if after != nil {
+		events = slices.DeleteFunc(events, func(e service.Event) bool {
+			return e.Timestamp.After(after.Timestamp) || e.Timestamp.Equal(after.Timestamp) && e.EventID >= after.EventID
+		})
+	}
 	return events[:min(limit, len(events))], f.err
 }
 
@@ -104,6 +114,30 @@ func TestCreateEventThenReadIt(t *testing.T) {
 	decode(t, send(api, "GET", "/developers/dev-123/summary", ""), http.StatusOK, &summary)
 	if summary.Month != "2026-12" || summary.TotalEvents != 2 || summary.TotalCostUSD != 5 {
 		t.Errorf("resumo = %+v, esperado 2 eventos e US$ 5 em 2026-12", summary)
+	}
+}
+
+func TestHistoryCursor(t *testing.T) {
+	api := newAPI(&fakeRepository{})
+	for _, id := range []string{idA, idB, idC} {
+		decode(t, send(api, "POST", "/events", eventBody(id, "2026-12-01T00:00:00Z")), 201, &eventResponse{})
+	}
+	const path = "/developers/dev-123/events?limit=2"
+	var first, last eventListResponse
+	decode(t, send(api, "GET", path, ""), 200, &first)
+	if len(first.Items) != 2 || first.Items[1].EventID != idB || first.NextToken == "" {
+		t.Fatalf("primeira página = %+v", first)
+	}
+	decode(t, send(api, "GET", path+"&next_token="+first.NextToken, ""), 200, &last)
+	if len(last.Items) != 1 || last.Items[0].EventID != idA || last.NextToken != "" {
+		t.Fatalf("última página = %+v", last)
+	}
+	for _, token := range []string{first.NextToken, "!!!", "e30", strings.Repeat("a", 2049)} {
+		var got errorResponse
+		decode(t, send(api, "GET", "/developers/other/events?next_token="+token, ""), 400, &got)
+		if len(got.Errors) != 1 || got.Errors[0].Field != "next_token" {
+			t.Fatalf("erro de cursor = %+v", got)
+		}
 	}
 }
 
@@ -183,6 +217,7 @@ func TestStatusCodes(t *testing.T) {
 		{"limit no máximo", "GET", "/developers/dev-123/events?limit=100", "", 200},
 		{"limit acima do máximo", "GET", "/developers/dev-123/events?limit=101", "", 400},
 		{"limit zero", "GET", "/developers/dev-123/events?limit=0", "", 400},
+		{"escape inválido", "GET", "/developers/dev-123/events?next_token=%ZZ", "", 400},
 		{"limit não numérico", "GET", "/developers/dev-123/events?limit=abc", "", 400},
 		{"month inválido", "GET", "/developers/dev-123/summary?month=abc", "", 400},
 		{"mês inexistente", "GET", "/developers/dev-123/summary?month=2026-13", "", 400},

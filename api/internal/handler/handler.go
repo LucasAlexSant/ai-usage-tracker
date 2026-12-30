@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -47,7 +48,8 @@ type eventResponse struct {
 }
 
 type eventListResponse struct {
-	Items []eventResponse `json:"items"`
+	Items     []eventResponse `json:"items"`
+	NextToken string          `json:"next_token,omitempty"`
 }
 
 type errorResponse struct {
@@ -96,21 +98,26 @@ func decodeEvent(body io.Reader) (service.EventInput, error) {
 
 func (h *Handler) listEvents(w http.ResponseWriter, r *http.Request) {
 	limit := service.DefaultLimit
-	if raw := r.URL.Query().Get("limit"); raw != "" {
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		h.writeJSON(w, r, http.StatusBadRequest, singleError("query", "parâmetros malformados"))
+		return
+	}
+	if raw := query.Get("limit"); raw != "" {
 		// Um valor não numérico vira 0, que o serviço recusa como fora do intervalo.
 		limit, _ = strconv.Atoi(raw)
 	}
 
-	events, err := h.service.RecentEvents(r.Context(), r.PathValue("developer_id"), limit)
+	page, err := h.service.RecentEvents(r.Context(), r.PathValue("developer_id"), limit, query.Get("next_token"))
 	if err != nil {
 		h.writeError(w, r, err)
 		return
 	}
-	items := make([]eventResponse, len(events))
-	for i, event := range events {
+	items := make([]eventResponse, len(page.Items))
+	for i, event := range page.Items {
 		items[i] = toEventResponse(event)
 	}
-	h.writeJSON(w, r, http.StatusOK, eventListResponse{Items: items})
+	h.writeJSON(w, r, http.StatusOK, eventListResponse{Items: items, NextToken: page.NextToken})
 }
 
 func (h *Handler) getSummary(w http.ResponseWriter, r *http.Request) {
