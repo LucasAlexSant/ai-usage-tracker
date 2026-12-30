@@ -121,6 +121,29 @@ func TestDuplicateEventIsNotStoredTwice(t *testing.T) {
 	}
 }
 
+func TestConcurrentRetriesKeepOneEvent(t *testing.T) {
+	repo := newTestRepository(t)
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for i := range 2 {
+		// Chaves de ordenação diferentes para detectar uma dupla gravação.
+		e := event("mesmo-id", time.Date(2026, 12, 10, 0, i, 0, 0, time.UTC))
+		go func() {
+			<-start
+			results <- repo.Save(t.Context(), e)
+		}()
+	}
+	close(start)
+	first, second := <-results, <-results
+	if (first == nil) == (second == nil) {
+		t.Fatalf("esperada uma única gravação bem-sucedida, erros: %v e %v", first, second)
+	}
+	events, err := repo.ListRecent(t.Context(), "dev-1", 2)
+	if err != nil || len(events) != 1 {
+		t.Fatalf("histórico após reenvios concorrentes = %+v, erro: %v", events, err)
+	}
+}
+
 // O DynamoDB devolve no máximo 1 MB por página. Cinco itens de 300 KB passam
 // disso e obrigam a consulta a ler mais de uma.
 func TestMonthReadsAllPages(t *testing.T) {
