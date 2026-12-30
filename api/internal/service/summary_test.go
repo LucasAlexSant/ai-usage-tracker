@@ -42,3 +42,14 @@ func TestSummarizeWithoutEvents(t *testing.T) {
 		t.Errorf("by_tool tem %d ferramentas, esperado %d", len(got.ByTool), len(Tools))
 	}
 }
+
+func TestSummaryRoundsAfterLastPage(t *testing.T) {
+	summary := newSummary("dev-123", "2026-12")
+	page := []Event{{Tool: "bedrock", Quantity: 1, CostUSD: 0.0000004, Timestamp: testNow}}
+	summary.add(page)
+	summary.add(page)
+	summary.roundTotals()
+	if summary.TotalEvents != 2 || summary.TotalCostUSD != 0.000001 || summary.ByTool["bedrock"].CostUSD != 0.000001 {
+		t.Errorf("resumo após duas páginas = %+v", summary)
+	}
+}

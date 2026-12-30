@@ -26,17 +26,27 @@ type Summary struct {
 
 // Summarize calcula o resumo a partir dos eventos do mês, em qualquer ordem.
 func Summarize(developerID, month string, events []Event) Summary {
+	summary := newSummary(developerID, month)
+	summary.add(events)
+	summary.roundTotals()
+	return summary
+}
+
+func newSummary(developerID, month string) Summary {
 	summary := Summary{
 		DeveloperID: developerID,
 		Month:       month,
-		TotalEvents: len(events),
 		ByTool:      make(map[string]ToolUsage, len(Tools)),
 	}
 	// Todas as ferramentas aparecem na resposta, mesmo sem consumo.
 	for _, tool := range Tools {
 		summary.ByTool[tool] = ToolUsage{}
 	}
+	return summary
+}
 
+func (summary *Summary) add(events []Event) {
+	summary.TotalEvents += len(events)
 	for _, event := range events {
 		summary.TotalCostUSD += event.CostUSD
 
@@ -51,14 +61,16 @@ func Summarize(developerID, month string, events []Event) Summary {
 			summary.LastActivity = &timestamp
 		}
 	}
+}
 
+// Arredonda só após a última página para preservar custos menores que um milionésimo.
+func (summary *Summary) roundTotals() {
 	summary.TotalCostUSD = round(summary.TotalCostUSD)
 	for tool, usage := range summary.ByTool {
 		usage.Quantity = round(usage.Quantity)
 		usage.CostUSD = round(usage.CostUSD)
 		summary.ByTool[tool] = usage
 	}
-	return summary
 }
 
 // round elimina o ruído da soma em ponto flutuante (0.1 + 0.2 = 0.30000000000000004).
