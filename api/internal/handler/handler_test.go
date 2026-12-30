@@ -148,6 +148,14 @@ func TestBodySizeLimit(t *testing.T) {
 	decode(t, send(api, "POST", "/events", body), http.StatusCreated, &eventResponse{})
 }
 
+func TestNullIsNotAnEventObject(t *testing.T) {
+	var got errorResponse
+	decode(t, send(newAPI(&fakeRepository{}), "POST", "/events", "null"), http.StatusBadRequest, &got)
+	if len(got.Errors) != 1 || got.Errors[0].Field != "body" {
+		t.Errorf("esperado erro no corpo, recebido %+v", got.Errors)
+	}
+}
+
 func TestStatusCodes(t *testing.T) {
 	saved := service.Event{EventID: idA, DeveloperID: "dev-123", Tool: "devin", Quantity: 1, Timestamp: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)}
 	tests := []struct {

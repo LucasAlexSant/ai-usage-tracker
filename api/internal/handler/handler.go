@@ -77,18 +77,21 @@ func (h *Handler) createEvent(w http.ResponseWriter, r *http.Request) {
 }
 
 func decodeEvent(body io.Reader) (service.EventInput, error) {
-	var input service.EventInput
+	var input *service.EventInput
 	decoder := json.NewDecoder(body)
 	if err := decoder.Decode(&input); err != nil {
-		return input, err
+		return service.EventInput{}, err
+	}
+	if input == nil {
+		return service.EventInput{}, errors.New("objeto JSON nulo")
 	}
 	// Depois do objeto só pode vir o fim do corpo.
 	if _, err := decoder.Token(); err == nil {
-		return input, errors.New("conteúdo extra depois do objeto JSON")
+		return service.EventInput{}, errors.New("conteúdo extra depois do objeto JSON")
 	} else if !errors.Is(err, io.EOF) {
-		return input, err
+		return service.EventInput{}, err
 	}
-	return input, nil
+	return *input, nil
 }
 
 func (h *Handler) listEvents(w http.ResponseWriter, r *http.Request) {
