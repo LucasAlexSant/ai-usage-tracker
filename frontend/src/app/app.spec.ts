@@ -155,6 +155,65 @@ describe('App', () => {
     expect(text()).toContain('US$ 1.234,50');
   });
 
+  async function firstPage(): Promise<HTMLButtonElement> {
+    await search('dev-123');
+    pending('dev-123', 'summary').flush(summary);
+    pending('dev-123', 'events').flush({ items: events, next_token: 'segunda' });
+    await fixture.whenStable();
+    return fixture.nativeElement.querySelector('.pagination button');
+  }
+
+  it('acrescenta eventos uma vez, sem recarregar o resumo, e encerra o histórico', async () => {
+    const button = await firstPage();
+    button.click();
+    button.click();
+    const next = pending('dev-123', 'events');
+    expect(next.request.params.get('next_token')).toBe('segunda');
+    await fixture.whenStable();
+    expect(button.disabled).toBe(true);
+    next.flush({ items: [{ ...events[0], event_id: 'b', timestamp: '2026-11-10T10:00:00Z' }] });
+    await fixture.whenStable();
+    const rows = fixture.nativeElement.querySelectorAll('app-event-list tbody tr');
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent).toContain('15/12/2026');
+    expect(rows[1].textContent).toContain('10/11/2026');
+    expect(text()).toContain('Fim do histórico');
+    expect(fixture.nativeElement.querySelector('.pagination button')).toBeNull();
+  });
+
+  it('preserva as linhas e repete a mesma página após uma falha', async () => {
+    const button = await firstPage();
+    button.click();
+    pending('dev-123', 'events').flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+    expect(text()).toContain('Falha ao carregar mais eventos');
+    expect(text()).toContain('15/12/2026');
+    button.click();
+    const retry = pending('dev-123', 'events');
+    expect(retry.request.params.get('next_token')).toBe('segunda');
+    retry.flush({ items: [], next_token: 'terceira' });
+    await fixture.whenStable();
+    expect(text()).not.toContain('Falha ao carregar mais eventos');
+    button.click();
+    const last = pending('dev-123', 'events');
+    expect(last.request.params.get('next_token')).toBe('terceira');
+    last.flush({ items: [] });
+  });
+
+  it('cancela a paginação e descarta o cursor ao trocar de pessoa', async () => {
+    (await firstPage()).click();
+    const next = pending('dev-123', 'events');
+    await search('dev-456');
+    expect(next.cancelled).toBe(true);
+    const recent = pending('dev-456', 'events');
+    expect(recent.request.params.has('next_token')).toBe(false);
+    recent.flush({ items: [] });
+    pending('dev-456', 'summary').flush({ ...summary, developer_id: 'dev-456' });
+    await fixture.whenStable();
+    expect(text()).not.toContain('dev-123');
+    expect(text()).not.toContain('Carregar mais');
+  });
+
   it('não chama a API sem developer_id', async () => {
     await search('   ');
 
