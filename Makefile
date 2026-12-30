@@ -1,5 +1,5 @@
 .PHONY: help up down logs seed
-.PHONY: test test-api test-frontend build-api-test integration
+.PHONY: test test-api test-frontend build-api-test integration smoke
 
 COMPOSE_PROJECT_NAME ?= ai-usage-tracker
 
@@ -10,6 +10,7 @@ help:
 	@echo "make down    - Encerra os servicos e descarta os dados locais"
 	@echo "make test    - Roda test-api e test-frontend usando Docker"
 	@echo "make integration - Testa o repositorio com o LocalStack"
+	@echo "make smoke   - Verifica o ambiente em execucao com Node 20+"
 
 up:
 	docker compose up -d --build --wait
@@ -40,3 +41,6 @@ integration: build-api-test
 	docker run --rm --network "$(COMPOSE_PROJECT_NAME)_default" \
 		-e TEST_DYNAMODB_ENDPOINT=http://localstack:4566 \
 		ai-usage-tracker-test-api go test -v -count=1 ./internal/repository
+
+smoke:
+	node scripts/smoke.mjs
