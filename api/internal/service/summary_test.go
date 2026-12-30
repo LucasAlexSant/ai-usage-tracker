@@ -28,13 +28,16 @@ func TestSummarize(t *testing.T) {
 		},
 		LastActivity: &latest,
 	}
-	if got := Summarize("dev-123", "2026-12", events); !reflect.DeepEqual(got, want) {
+	got := newSummary("dev-123", "2026-12")
+	got.add(events)
+	got.roundTotals()
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("resumo = %+v, esperado %+v", got, want)
 	}
 }
 
 func TestSummarizeWithoutEvents(t *testing.T) {
-	got := Summarize("dev-123", "2026-12", nil)
+	got := newSummary("dev-123", "2026-12")
 	if got.TotalEvents != 0 || got.TotalCostUSD != 0 || got.LastActivity != nil {
 		t.Errorf("resumo = %+v, esperado zerado", got)
 	}

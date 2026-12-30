@@ -90,7 +90,10 @@ func TestOrderAndMonthBoundary(t *testing.T) {
 		t.Errorf("evento lido = %+v, esperado %+v", recent[1], want)
 	}
 
-	month, err := repo.ListByMonth(t.Context(), "dev-1", "2026-12")
+	var month []service.Event
+	err = repo.VisitMonth(t.Context(), "dev-1", "2026-12", func(page []service.Event) {
+		month = append(month, page...)
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,11 +135,15 @@ func TestMonthReadsAllPages(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	events, err := repo.ListByMonth(t.Context(), "dev-1", "2026-12")
+	var pages, count int
+	err := repo.VisitMonth(t.Context(), "dev-1", "2026-12", func(page []service.Event) {
+		pages++
+		count += len(page)
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(events) != total {
-		t.Errorf("%d eventos lidos, esperado %d", len(events), total)
+	if count != total || pages < 2 {
+		t.Errorf("%d eventos em %d páginas, esperado %d em várias páginas", count, pages, total)
 	}
 }

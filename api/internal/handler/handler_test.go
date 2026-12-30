@@ -42,8 +42,9 @@ func (f *fakeRepository) ListRecent(_ context.Context, developerID string, limit
 	return events[:min(limit, len(events))], f.err
 }
 
-func (f *fakeRepository) ListByMonth(_ context.Context, developerID, month string) ([]service.Event, error) {
-	return f.filter(developerID, month), f.err
+func (f *fakeRepository) VisitMonth(_ context.Context, developerID, month string, visit func([]service.Event)) error {
+	visit(f.filter(developerID, month))
+	return f.err
 }
 
 func (f *fakeRepository) Ping(context.Context) error { return f.err }

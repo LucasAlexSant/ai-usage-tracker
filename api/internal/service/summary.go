@@ -24,14 +24,6 @@ type Summary struct {
 	LastActivity *time.Time           `json:"last_activity"`
 }
 
-// Summarize calcula o resumo a partir dos eventos do mês, em qualquer ordem.
-func Summarize(developerID, month string, events []Event) Summary {
-	summary := newSummary(developerID, month)
-	summary.add(events)
-	summary.roundTotals()
-	return summary
-}
-
 func newSummary(developerID, month string) Summary {
 	summary := Summary{
 		DeveloperID: developerID,

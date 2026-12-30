@@ -121,9 +121,8 @@ func (r *DynamoDB) ListRecent(ctx context.Context, developerID string, limit int
 	return toEvents(output.Items)
 }
 
-// ListByMonth percorre todas as páginas, senão o resumo ficaria incompleto para
-// quem tem muitos eventos.
-func (r *DynamoDB) ListByMonth(ctx context.Context, developerID, month string) ([]service.Event, error) {
+// VisitMonth processa cada página antes de buscar a próxima.
+func (r *DynamoDB) VisitMonth(ctx context.Context, developerID, month string, visit func([]service.Event)) error {
 	paginator := dynamodb.NewQueryPaginator(r.client, &dynamodb.QueryInput{
 		TableName:              &r.table,
 		KeyConditionExpression: aws.String("pk = :pk AND begins_with(sk, :month)"),
@@ -133,19 +132,18 @@ func (r *DynamoDB) ListByMonth(ctx context.Context, developerID, month string) (
 		},
 	})
 
-	var events []service.Event
 	for paginator.HasMorePages() {
 		page, err := paginator.NextPage(ctx)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		pageEvents, err := toEvents(page.Items)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		events = append(events, pageEvents...)
+		visit(pageEvents)
 	}
-	return events, nil
+	return nil
 }
 
 // Ping confirma que o DynamoDB responde e que a tabela existe.

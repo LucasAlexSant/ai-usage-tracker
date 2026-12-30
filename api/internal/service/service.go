@@ -14,8 +14,8 @@ type Repository interface {
 	Save(ctx context.Context, event Event) error
 	// ListRecent devolve até limit eventos, do mais recente para o mais antigo.
 	ListRecent(ctx context.Context, developerID string, limit int) ([]Event, error)
-	// ListByMonth devolve todos os eventos do mês (AAAA-MM, em UTC).
-	ListByMonth(ctx context.Context, developerID, month string) ([]Event, error)
+	// VisitMonth entrega uma página por vez, em sequência, para o mês em UTC.
+	VisitMonth(ctx context.Context, developerID, month string, visit func([]Event)) error
 	Ping(ctx context.Context) error
 }
 
@@ -75,11 +75,11 @@ func (s *Service) MonthlySummary(ctx context.Context, developerID, month string)
 		return Summary{}, err
 	}
 
-	events, err := s.repo.ListByMonth(ctx, developerID, month)
-	if err != nil {
+	summary := newSummary(developerID, month)
+	if err := s.repo.VisitMonth(ctx, developerID, month, summary.add); err != nil {
 		return Summary{}, fmt.Errorf("listar eventos do mês: %w", err)
 	}
-	if len(events) == 0 {
+	if summary.TotalEvents == 0 {
 		history, err := s.repo.ListRecent(ctx, developerID, 1)
 		if err != nil {
 			return Summary{}, fmt.Errorf("verificar histórico: %w", err)
@@ -88,7 +88,8 @@ func (s *Service) MonthlySummary(ctx context.Context, developerID, month string)
 			return Summary{}, ErrDeveloperNotFound
 		}
 	}
-	return Summarize(developerID, month, events), nil
+	summary.roundTotals()
+	return summary, nil
 }
 
 func (s *Service) CheckHealth(ctx context.Context) error {
