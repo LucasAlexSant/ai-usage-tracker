@@ -21,23 +21,25 @@ Abra o [painel](http://localhost:4200) e consulte **dev-123** em **2026-12**. O 
 
 ## Como testar
 
+O [GitHub Actions](.github/workflows/ci.yml) executa estes comandos em pushes e pull requests. Para reproduzir localmente, use GNU Make, Docker Compose e Node 20+ para o teste das rotas.
+
 ```bash
-# API: testes unitários (Go 1.27+)
-cd api
-go test ./...
-
-# API: também os testes de integração, com o docker compose no ar
-TEST_DYNAMODB_ENDPOINT=http://localhost:4566 go test ./...
-
-# Tela (Node 24.15+)
-cd frontend
-npm ci
-npm test -- --watch=false
+make test integration   # go vet, testes Go e Angular, tabelas temporárias no LocalStack
+make up smoke           # build, serviços saudáveis e requisições reais pelo nginx
 ```
 
-Sem Go instalado, a partir da raiz do projeto: `docker run --rm $(docker build -q --target build api) go test ./...`
+O [teste de ambiente](scripts/smoke.mjs) usa `dev-smoke` e pode ser repetido sem alterar os exemplos. Consulte `make help` para os comandos individuais.
 
-Os testes cobrem as regras de validação, o cálculo do resumo, os status HTTP, os estados da tela e, contra o LocalStack, a ordem dos eventos, a virada do mês, os duplicados e a leitura de várias páginas.
+Sem Make, execute a partir da raiz com Go 1.27+ e Node 24.15+:
+
+```bash
+(cd api && go test ./...)
+(cd api && TEST_DYNAMODB_ENDPOINT=http://localhost:4566 go test -count=1 ./internal/repository)
+(cd frontend && npm ci && npm test -- --watch=false)
+node scripts/smoke.mjs
+```
+
+A integração exige LocalStack e o teste de ambiente exige os três serviços em execução.
 
 ### Hipóteses de teste
 
@@ -136,7 +138,6 @@ O `docker-compose.yml` já define todas.
 - **Paginação.** A tela mostra os 20 eventos mais recentes. Eu devolveria a última chave lida como `next_token` e incluiria um botão "carregar mais".
 - **Volume alto.** O resumo relê todos os eventos do mês. Com milhares por pessoa, eu manteria um item de totais por mês, atualizado na mesma transação do evento.
 - **Dinheiro em `float64`.** Para faturamento, eu guardaria valores inteiros em uma fração fixa de dólar.
-- **Integração contínua.** Os testes rodam manualmente. Eu criaria um fluxo no GitHub Actions com testes e build.
 
 ## Uso de IA
 
